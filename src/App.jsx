@@ -1,0 +1,62 @@
+import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
+import Members from './pages/Members'
+import RenewalAlert from './pages/RenewalAlert'
+import PresentationHistory from './pages/PresentationHistory'
+import Schedule from './pages/Schedule'
+import Dashboard from './pages/Dashboard'
+import ChainList from './pages/ChainList'
+
+const NAV = [
+  { to: '/', label: '會員管理' },
+  { to: '/renewal', label: '續約提醒' },
+  { to: '/history', label: '專講歷程' },
+  { to: '/schedule', label: '排程管理' },
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/chains', label: '產業鏈名單' },
+]
+
+function Layout({ children }) {
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <header className="bg-red-700 text-white shadow">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-6">
+          <span className="font-bold text-lg tracking-wide">BNI 新太洋</span>
+          <nav className="flex gap-1">
+            {NAV.map(({ to, label }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+                    isActive ? 'bg-white text-red-700' : 'text-red-100 hover:bg-red-600'
+                  }`
+                }
+              >
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main className="max-w-6xl mx-auto px-4 py-6">{children}</main>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<Members />} />
+          <Route path="/renewal" element={<RenewalAlert />} />
+          <Route path="/history" element={<PresentationHistory />} />
+          <Route path="/schedule" element={<Schedule />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/chains" element={<ChainList />} />
+        </Routes>
+      </Layout>
+    </BrowserRouter>
+  )
+}
