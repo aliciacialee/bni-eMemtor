@@ -51,6 +51,12 @@ function MemberModal({ member, onClose, onSaved }) {
 
   const isEdit = !!member?.id
 
+  function handleRenew() {
+    if (!form.renewal_date) return
+    const [year, month, day] = form.renewal_date.split('-')
+    setForm(f => ({ ...f, renewal_date: `${parseInt(year) + 1}-${month}-${day}` }))
+  }
+
   function handleChange(e) {
     setForm(f => ({ ...f, [e.target.name]: e.target.value }))
   }
@@ -138,7 +144,26 @@ function MemberModal({ member, onClose, onSaved }) {
           <Field label="姓名 *" name="name" value={form.name} onChange={handleChange} required />
           <Field label="專業別 *" name="profession" value={form.profession} onChange={handleChange} required placeholder="例：不動產仲介" />
           <Field label="入會日 *" name="join_date" type="date" value={form.join_date} onChange={handleChange} required />
-          <Field label="續約日 *" name="renewal_date" type="date" value={form.renewal_date} onChange={handleChange} required />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">續約日 *</label>
+            <div className="flex gap-2">
+              <input
+                type="date"
+                name="renewal_date"
+                value={form.renewal_date}
+                onChange={handleChange}
+                required
+                className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+              />
+              <button
+                type="button"
+                onClick={handleRenew}
+                className="px-3 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700"
+              >
+                續約 +1年
+              </button>
+            </div>
+          </div>
           <Field label="電話" name="phone" value={form.phone} onChange={handleChange} placeholder="選填" />
 
           <div className="flex gap-2">
