@@ -221,6 +221,32 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
   )
 }
 
+function generateCopyText(date, s1, s2) {
+  const [, month, day] = date.split('-')
+  const dateStr = `${parseInt(month)}/${parseInt(day)}`
+
+  let text = `💎新太洋邁向鈦金💎\n`
+  text += `日期：${dateStr}（五）\n`
+  text += `時間：上午06:30 進入Zoom會議室\n\n`
+  text += `🎤本週5分鐘演講:  \n`
+  if (s1) {
+    text += `🎙️主講人：${s1.speaker_name}- ${s1.profession}\n`
+    text += `    主    題：${s1.topic || '（待補）'}\n`
+  }
+  if (s2) {
+    text += `🎙️主講人：${s2.speaker_name}- ${s2.profession}\n`
+    text += `    主    題：${s2.topic || '（待補）'}\n`
+  }
+  text += `\n請每位夥伴全力支援邀約來賓\n`
+  if (s1?.referral_target) text += `✅ ${s1.referral_target}\n`
+  if (s2?.referral_target) text += `✅ ${s2.referral_target}\n`
+  text += `\n來賓姓名/專業代表/引薦人（熟悉度/入會機率/組別)\n`
+  text += `熟悉度/入會機率（ 1-5，5最大）\n`
+  text += `01.\n02.\n03.\n04. \n05.\n06.\n`
+  text += `第一組：\n第二組：\n第三組：\n第四組：\n第五組：`
+  return text
+}
+
 export default function Schedule() {
   const [scheduledMap, setScheduledMap] = useState({})
   const [notesMap, setNotesMap] = useState({})
@@ -229,8 +255,16 @@ export default function Schedule() {
   const [modal, setModal] = useState(null)
   const [noteModal, setNoteModal] = useState(null) // { date, note }
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [copiedDate, setCopiedDate] = useState(null)
 
   const fridays = getUpcomingFridays(26)
+
+  async function handleCopy(date, s1, s2) {
+    const text = generateCopyText(date, s1, s2)
+    await navigator.clipboard.writeText(text)
+    setCopiedDate(date)
+    setTimeout(() => setCopiedDate(null), 2000)
+  }
 
   async function fetchData() {
     setLoading(true)
@@ -451,6 +485,12 @@ export default function Schedule() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2 justify-end">
+                        <button
+                          onClick={() => handleCopy(date, s1, s2)}
+                          className={`text-xs font-medium px-2 py-0.5 rounded transition-colors ${copiedDate === date ? 'bg-green-100 text-green-700' : 'text-gray-500 hover:text-gray-800'}`}
+                        >
+                          {copiedDate === date ? '已複製！' : '複製'}
+                        </button>
                         <button onClick={() => openEdit(date, slots)}
                           className="text-blue-600 hover:text-blue-800 text-xs">編輯</button>
                         <button onClick={() => setDeleteTarget({ date, ids })}
