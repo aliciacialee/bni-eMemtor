@@ -24,6 +24,7 @@ const EMPTY_FORM = {
   status: 'active',
   chain_code: '',
   chain_number: '',
+  is_graduated: true,
 }
 
 // Decrement chain_number for all active members in the same chain with a higher number
@@ -43,7 +44,7 @@ async function renumberChain(chainCode, removedNumber) {
 function MemberModal({ member, onClose, onSaved }) {
   const [form, setForm] = useState(
     member
-      ? { ...member, chain_number: member.chain_number ?? '', chain_code: member.chain_code ?? '', phone: member.phone ?? '' }
+      ? { ...member, chain_number: member.chain_number ?? '', chain_code: member.chain_code ?? '', phone: member.phone ?? '', is_graduated: member.is_graduated ?? true }
       : EMPTY_FORM
   )
   const [saving, setSaving] = useState(false)
@@ -116,6 +117,7 @@ function MemberModal({ member, onClose, onSaved }) {
       status: form.status,
       chain_code: form.chain_code || null,
       chain_number: chainNumber,
+      is_graduated: form.is_graduated,
     }
 
     const { error } = isEdit
@@ -206,6 +208,17 @@ function MemberModal({ member, onClose, onSaved }) {
               <option value="credit">信用狀</option>
               <option value="inactive">離會</option>
             </select>
+          </div>
+
+          <div className="flex items-center justify-between py-1">
+            <span className="text-sm font-medium text-gray-700">出村資格（可排主題專講）</span>
+            <button
+              type="button"
+              onClick={() => setForm(f => ({ ...f, is_graduated: !f.is_graduated }))}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${form.is_graduated ? 'bg-green-500' : 'bg-gray-300'}`}
+            >
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${form.is_graduated ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
           </div>
 
           {error && <p className="text-red-600 text-sm">{error}</p>}
