@@ -102,8 +102,8 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
 
   const [date, setDate] = useState(initialDate || '')
   const [slots, setSlots] = useState([
-    { speaker_name: editSlots?.[0]?.speaker_name || '', profession: editSlots?.[0]?.profession || '', topic: editSlots?.[0]?.topic || '' },
-    { speaker_name: editSlots?.[1]?.speaker_name || '', profession: editSlots?.[1]?.profession || '', topic: editSlots?.[1]?.topic || '' },
+    { speaker_name: editSlots?.[0]?.speaker_name || '', profession: editSlots?.[0]?.profession || '', topic: editSlots?.[0]?.topic || '', referral_target: editSlots?.[0]?.referral_target || '' },
+    { speaker_name: editSlots?.[1]?.speaker_name || '', profession: editSlots?.[1]?.profession || '', topic: editSlots?.[1]?.topic || '', referral_target: editSlots?.[1]?.referral_target || '' },
   ])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -141,6 +141,7 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
           speaker_name: s.speaker_name,
           profession: s.profession,
           topic: s.topic.trim() || null,
+          referral_target: s.referral_target.trim() || null,
         }
       })
       .filter(Boolean)
@@ -191,7 +192,14 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
               placeholder="主題（選填，可後補）"
               value={slots[i].topic}
               onChange={e => setSlots(prev => prev.map((s, j) => j === i ? { ...s, topic: e.target.value } : s))}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 mb-2"
+            />
+            <textarea
+              placeholder="引薦對象（選填，例：診所負責人、家長…）"
+              value={slots[i].referral_target}
+              onChange={e => setSlots(prev => prev.map((s, j) => j === i ? { ...s, referral_target: e.target.value } : s))}
+              rows={2}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none"
             />
           </div>
         ))}
@@ -235,7 +243,7 @@ export default function Schedule() {
       { data: notesRows },
     ] = await Promise.all([
       supabase.from('presentations')
-        .select('id, date, slot, member_id, speaker_name, profession, topic')
+        .select('id, date, slot, member_id, speaker_name, profession, topic, referral_target')
         .gte('date', today).order('date').order('slot').limit(300),
       supabase.from('members').select('id, name, profession').eq('status', 'active').order('name'),
       supabase.from('presentations').select('member_id, speaker_name, date').lt('date', today).order('date'),
@@ -427,14 +435,16 @@ export default function Schedule() {
                 return (
                   <tr key={date} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{formatDate(date)}</td>
-                    <td className="px-4 py-3 font-medium text-gray-800">
-                      {s1?.speaker_name || <span className="text-gray-300">—</span>}
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-gray-800">{s1?.speaker_name || <span className="text-gray-300">—</span>}</div>
+                      {s1?.referral_target && <div className="text-xs text-indigo-600 mt-0.5 whitespace-pre-wrap">{s1.referral_target}</div>}
                     </td>
                     <td className="px-4 py-3 text-gray-500">
                       {s1?.topic || <span className="text-xs text-gray-300">{s1 ? '待補' : ''}</span>}
                     </td>
-                    <td className="px-4 py-3 font-medium text-gray-800">
-                      {s2?.speaker_name || <span className="text-gray-300">—</span>}
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-gray-800">{s2?.speaker_name || <span className="text-gray-300">—</span>}</div>
+                      {s2?.referral_target && <div className="text-xs text-indigo-600 mt-0.5 whitespace-pre-wrap">{s2.referral_target}</div>}
                     </td>
                     <td className="px-4 py-3 text-gray-500">
                       {s2?.topic || <span className="text-xs text-gray-300">{s2 ? '待補' : ''}</span>}
