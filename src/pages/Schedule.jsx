@@ -238,8 +238,8 @@ function generateCopyText(date, s1, s2) {
     text += `    主    題：${s2.topic || '（待補）'}\n`
   }
   text += `\n請每位夥伴全力支援邀約來賓\n`
-  if (s1?.referral_target) text += `✅ ${s1.referral_target}\n`
-  if (s2?.referral_target) text += `✅ ${s2.referral_target}\n`
+  if (s1) text += `✅ ${s1.referral_target || ''}\n`
+  if (s2) text += `✅ ${s2.referral_target || ''}\n`
   text += `\n來賓姓名/專業代表/引薦人（熟悉度/入會機率/組別)\n`
   text += `熟悉度/入會機率（ 1-5，5最大）\n`
   text += `01.\n02.\n03.\n04. \n05.\n06.\n`
