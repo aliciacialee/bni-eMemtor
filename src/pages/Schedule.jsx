@@ -279,7 +279,7 @@ export default function Schedule() {
       supabase.from('presentations')
         .select('id, date, slot, member_id, speaker_name, profession, topic, referral_target')
         .gte('date', today).order('date').order('slot').limit(300),
-      supabase.from('members').select('id, name, profession').eq('status', 'active').eq('is_graduated', true).order('name'),
+      supabase.from('members').select('id, name, profession').eq('status', 'active').order('name'),
       supabase.from('presentations').select('member_id, speaker_name, date').lt('date', today).order('date'),
       supabase.from('weekly_slots').select('*'),
     ])
