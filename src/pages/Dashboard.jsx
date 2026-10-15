@@ -83,7 +83,11 @@ export default function Dashboard() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
 
-  const fridays = getUpcomingFridays(6)
+  const cutoff = new Date()
+  cutoff.setHours(0, 0, 0, 0)
+  cutoff.setDate(cutoff.getDate() + 3)
+  const cutoffStr = toLocalDateStr(cutoff)
+  const fridays = getUpcomingFridays(7).filter(d => d >= cutoffStr).slice(0, 5)
 
   useEffect(() => {
     async function fetchData() {
@@ -219,7 +223,7 @@ export default function Dashboard() {
     <div>
       <div className="mb-6">
         <h1 className="text-xl font-bold text-gray-800">Dashboard</h1>
-        <p className="text-sm text-gray-400 mt-0.5">五分鐘專講 · 未來 6 週排程</p>
+        <p className="text-sm text-gray-400 mt-0.5">五分鐘專講 · 未來 5 週排程</p>
       </div>
 
       <div style={{
