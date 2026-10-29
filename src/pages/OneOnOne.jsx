@@ -7,6 +7,7 @@ export default function OneOnOne() {
   const [activeGroup, setActiveGroup] = useState(null)
   const [loading, setLoading] = useState(true)
   const [toggling, setToggling] = useState(null)
+  const [dbError, setDbError] = useState(null)
 
   async function fetchData() {
     setLoading(true)
@@ -47,11 +48,14 @@ export default function OneOnOne() {
     if (toggling === key) return
     setToggling(key)
 
+    setDbError(null)
     if (completed.has(key)) {
-      await supabase.from('one_on_ones').delete().eq('member1_id', m1).eq('member2_id', m2)
+      const { error } = await supabase.from('one_on_ones').delete().eq('member1_id', m1).eq('member2_id', m2)
+      if (error) { setDbError(error.message); setToggling(null); return }
       setCompleted(prev => { const s = new Set(prev); s.delete(key); return s })
     } else {
-      await supabase.from('one_on_ones').insert({ member1_id: m1, member2_id: m2 })
+      const { error } = await supabase.from('one_on_ones').insert({ member1_id: m1, member2_id: m2 })
+      if (error) { setDbError(error.message); setToggling(null); return }
       setCompleted(prev => new Set(prev).add(key))
     }
     setToggling(null)
@@ -74,6 +78,11 @@ export default function OneOnOne() {
         <h1 className="text-xl font-bold text-gray-800">一對一統計</h1>
         <p className="text-sm text-gray-400 mt-0.5">點選格子切換「已完成／未完成」</p>
       </div>
+      {dbError && (
+        <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          DB 錯誤：{dbError}
+        </div>
+      )}
 
       {groups.length === 0 ? (
         <div className="bg-white rounded-xl shadow p-10 text-center text-gray-400 text-sm">
