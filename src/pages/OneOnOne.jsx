@@ -201,40 +201,84 @@ export default function OneOnOne() {
               </table>
             </div>
           )}
-          {/* Leaderboard */}
+          {/* Leaderboard — Ocean Race */}
           {leaderboard.length > 0 && (
             <div className="mt-10">
-              <h2 className="text-2xl font-black text-gray-900 mb-5 tracking-tight">組別排行榜</h2>
-              <div className="grid grid-cols-5 gap-3">
-                {leaderboard.map(({ g, gDone, gTotal, pct: gPct, memberCount }, rankIdx) => {
-                  const rank = rankIdx + 1
-                  const card =
-                    rank === 1 ? 'bg-gradient-to-b from-yellow-300 to-amber-500 shadow-xl shadow-amber-200 scale-105'
-                    : rank === 2 ? 'bg-gradient-to-b from-slate-300 to-slate-500 shadow-md'
-                    : rank === 3 ? 'bg-gradient-to-b from-orange-300 to-orange-500 shadow-md'
-                    : 'bg-white border-2 border-gray-100 shadow-sm'
-                  const textMain = rank <= 3 ? 'text-white' : 'text-gray-700'
-                  const textSub  = rank <= 3 ? 'text-white/75' : 'text-gray-400'
-                  const barBg    = rank <= 3 ? 'bg-white/30' : 'bg-gray-100'
-                  const barFill  = rank <= 3 ? 'bg-white' : 'bg-red-500'
-                  const badge    = rank === 1 ? '👑' : `#${rank}`
-                  const pctSize  = rank === 1 ? 'text-5xl' : 'text-4xl'
+              <h2 className="text-2xl font-black text-gray-900 mb-4 tracking-tight">組別航行排行</h2>
+              <div
+                className="rounded-3xl p-6 shadow-2xl overflow-hidden relative"
+                style={{ background: 'linear-gradient(180deg, #0c2a4a 0%, #0e4272 40%, #1565a8 100%)' }}
+              >
+                {/* Subtle vertical lane dividers */}
+                <div className="absolute inset-0 opacity-10 pointer-events-none"
+                  style={{ backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 60px, rgba(255,255,255,0.3) 60px, rgba(255,255,255,0.3) 61px)' }} />
 
-                  return (
-                    <div key={g} className={`rounded-2xl px-3 py-5 flex flex-col items-center text-center transition-transform ${card}`}>
-                      <div className="text-2xl mb-1">{badge}</div>
-                      <div className={`${pctSize} font-black leading-none mb-2 ${textMain}`}>
-                        {gPct}%
+                <div className="flex flex-col gap-4 relative z-10">
+                  {leaderboard.map(({ g, gDone, gTotal, pct: gPct }, rankIdx) => {
+                    const rank = rankIdx + 1
+                    const isFirst = rank === 1
+                    const shipPos = Math.max(2, Math.min(96, gPct)) // clamp so ship stays visible
+
+                    return (
+                      <div key={g} className="flex items-center gap-4">
+                        {/* Rank + label */}
+                        <div className="w-14 flex-shrink-0 text-right">
+                          <div className="text-lg leading-none">{rank === 1 ? '👑' : `#${rank}`}</div>
+                          <div className={`text-xs font-black mt-0.5 ${isFirst ? 'text-yellow-300' : 'text-blue-200'}`}>
+                            第{g}組
+                          </div>
+                        </div>
+
+                        {/* Race lane */}
+                        <div className="flex-1 relative h-12">
+                          {/* Lane background — wave stripe */}
+                          <div
+                            className={`absolute inset-0 rounded-full ${isFirst ? 'ring-2 ring-yellow-400 ring-offset-0' : ''}`}
+                            style={{
+                              background: isFirst
+                                ? 'linear-gradient(90deg, rgba(59,130,246,0.5), rgba(96,165,250,0.3))'
+                                : 'linear-gradient(90deg, rgba(30,64,110,0.8), rgba(37,99,150,0.5))',
+                              boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.3)',
+                            }}
+                          />
+                          {/* Wave shimmer lines */}
+                          <div className="absolute inset-0 rounded-full overflow-hidden opacity-20"
+                            style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(255,255,255,0.4) 30px, rgba(255,255,255,0.4) 31px)' }} />
+
+                          {/* Progress water fill */}
+                          <div
+                            className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
+                            style={{
+                              width: `${gPct}%`,
+                              background: isFirst
+                                ? 'linear-gradient(90deg, #1d4ed8, #60a5fa)'
+                                : 'linear-gradient(90deg, #1e3a5f, #2563eb)',
+                            }}
+                          />
+
+                          {/* Finish flag */}
+                          <div className="absolute right-3 top-1/2 -translate-y-1/2 text-base select-none opacity-60">🏁</div>
+
+                          {/* Ship anchor at progress point */}
+                          <div
+                            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-2xl select-none transition-all duration-700 drop-shadow-lg"
+                            style={{ left: `${shipPos}%` }}
+                          >
+                            ⛵
+                          </div>
+                        </div>
+
+                        {/* Stats */}
+                        <div className="w-20 flex-shrink-0 text-right">
+                          <div className={`font-black text-2xl leading-none ${isFirst ? 'text-yellow-300' : 'text-white'}`}>
+                            {gPct}%
+                          </div>
+                          <div className="text-blue-300 text-xs mt-0.5 font-semibold">{gDone}/{gTotal} 對</div>
+                        </div>
                       </div>
-                      <div className={`text-lg font-black ${textMain}`}>第{g}組</div>
-                      <div className={`text-sm font-semibold mt-0.5 ${textSub}`}>{gDone}/{gTotal} 對</div>
-                      <div className={`w-full mt-3 rounded-full h-2 ${barBg}`}>
-                        <div className={`h-2 rounded-full transition-all duration-500 ${barFill}`} style={{ width: `${gPct}%` }} />
-                      </div>
-                      <div className={`text-xs mt-2 ${textSub}`}>{memberCount} 位成員</div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </div>
             </div>
           )}
