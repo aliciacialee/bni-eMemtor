@@ -70,6 +70,16 @@ export default function OneOnOne() {
   , 0)
   const pct = totalPairs > 0 ? Math.round((completedPairs / totalPairs) * 100) : 0
 
+  // Leaderboard — sorted by pct desc, then by gDone desc
+  const leaderboard = groups.map(g => {
+    const gMembers = members.filter(m => m.admin_group === g)
+    const gTotal = gMembers.length * (gMembers.length - 1) / 2
+    const gDone = gMembers.reduce((c, m, i) =>
+      c + gMembers.slice(i + 1).filter(m2 => completed.has(pairKey(m.id, m2.id))).length
+    , 0)
+    return { g, gDone, gTotal, pct: gTotal > 0 ? Math.round((gDone / gTotal) * 100) : 0, memberCount: gMembers.length }
+  }).sort((a, b) => b.pct - a.pct || b.gDone - a.gDone)
+
   if (loading) return <p className="text-gray-400 text-sm">載入中…</p>
 
   return (
@@ -189,6 +199,43 @@ export default function OneOnOne() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {/* Leaderboard */}
+          {leaderboard.length > 0 && (
+            <div className="mt-10">
+              <h2 className="text-2xl font-black text-gray-900 mb-5 tracking-tight">組別排行榜</h2>
+              <div className="grid grid-cols-5 gap-3">
+                {leaderboard.map(({ g, gDone, gTotal, pct: gPct, memberCount }, rankIdx) => {
+                  const rank = rankIdx + 1
+                  const card =
+                    rank === 1 ? 'bg-gradient-to-b from-yellow-300 to-amber-500 shadow-xl shadow-amber-200 scale-105'
+                    : rank === 2 ? 'bg-gradient-to-b from-slate-300 to-slate-500 shadow-md'
+                    : rank === 3 ? 'bg-gradient-to-b from-orange-300 to-orange-500 shadow-md'
+                    : 'bg-white border-2 border-gray-100 shadow-sm'
+                  const textMain = rank <= 3 ? 'text-white' : 'text-gray-700'
+                  const textSub  = rank <= 3 ? 'text-white/75' : 'text-gray-400'
+                  const barBg    = rank <= 3 ? 'bg-white/30' : 'bg-gray-100'
+                  const barFill  = rank <= 3 ? 'bg-white' : 'bg-red-500'
+                  const badge    = rank === 1 ? '👑' : `#${rank}`
+                  const pctSize  = rank === 1 ? 'text-5xl' : 'text-4xl'
+
+                  return (
+                    <div key={g} className={`rounded-2xl px-3 py-5 flex flex-col items-center text-center transition-transform ${card}`}>
+                      <div className="text-2xl mb-1">{badge}</div>
+                      <div className={`${pctSize} font-black leading-none mb-2 ${textMain}`}>
+                        {gPct}%
+                      </div>
+                      <div className={`text-lg font-black ${textMain}`}>第{g}組</div>
+                      <div className={`text-sm font-semibold mt-0.5 ${textSub}`}>{gDone}/{gTotal} 對</div>
+                      <div className={`w-full mt-3 rounded-full h-2 ${barBg}`}>
+                        <div className={`h-2 rounded-full transition-all duration-500 ${barFill}`} style={{ width: `${gPct}%` }} />
+                      </div>
+                      <div className={`text-xs mt-2 ${textSub}`}>{memberCount} 位成員</div>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           )}
         </>
