@@ -5,6 +5,7 @@ import PresentationHistory from './pages/PresentationHistory'
 import Schedule from './pages/Schedule'
 import Dashboard from './pages/Dashboard'
 import ChainList from './pages/ChainList'
+import OneOnOne from './pages/OneOnOne'
 
 const NAV = [
   { to: '/', label: '會員管理' },
@@ -13,6 +14,7 @@ const NAV = [
   { to: '/schedule', label: '排程管理' },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/chains', label: '產業鏈名單' },
+  { to: '/one-on-one', label: '一對一統計' },
 ]
 
 function Layout({ children }) {
@@ -55,6 +57,7 @@ export default function App() {
           <Route path="/schedule" element={<Schedule />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/chains" element={<ChainList />} />
+          <Route path="/one-on-one" element={<OneOnOne />} />
         </Routes>
       </Layout>
     </BrowserRouter>

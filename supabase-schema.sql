@@ -11,6 +11,7 @@ create table members (
   renewal_date date not null,        -- 續約日
   phone text,                        -- 電話
   status text not null default 'active' check (status in ('active', 'inactive')),  -- 在籍/離會
+  admin_group integer check (admin_group between 1 and 5),  -- 行政小組（1–5）
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
@@ -25,6 +26,7 @@ create table presentations (
   profession text,                   -- 專業別（同上）
   topic text,                        -- 產業主題，null代表「市調中」
   referral_target text,              -- 引薦對象
+  introducer text,                   -- 引言人
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   unique(date, slot)
@@ -38,6 +40,20 @@ create table weekly_slots (
   cancel_reason text,                -- 關閉原因（如：國定假日、BOD日）
   created_at timestamptz default now()
 );
+
+-- 一對一配對記錄表
+create table one_on_ones (
+  id uuid primary key default gen_random_uuid(),
+  member1_id uuid not null references members(id) on delete cascade,
+  member2_id uuid not null references members(id) on delete cascade,
+  completed_at date not null default current_date,
+  created_at timestamptz default now(),
+  check (member1_id::text < member2_id::text),  -- 確保較小的 UUID 永遠是 member1
+  unique(member1_id, member2_id)
+);
+
+create index idx_one_on_ones_member1 on one_on_ones(member1_id);
+create index idx_one_on_ones_member2 on one_on_ones(member2_id);
 
 -- 更新時間自動觸發器
 create or replace function update_updated_at()

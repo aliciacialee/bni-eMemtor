@@ -102,8 +102,8 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
 
   const [date, setDate] = useState(initialDate || '')
   const [slots, setSlots] = useState([
-    { speaker_name: editSlots?.[0]?.speaker_name || '', profession: editSlots?.[0]?.profession || '', topic: editSlots?.[0]?.topic || '', referral_target: editSlots?.[0]?.referral_target || '' },
-    { speaker_name: editSlots?.[1]?.speaker_name || '', profession: editSlots?.[1]?.profession || '', topic: editSlots?.[1]?.topic || '', referral_target: editSlots?.[1]?.referral_target || '' },
+    { speaker_name: editSlots?.[0]?.speaker_name || '', profession: editSlots?.[0]?.profession || '', topic: editSlots?.[0]?.topic || '', referral_target: editSlots?.[0]?.referral_target || '', introducer: editSlots?.[0]?.introducer || '' },
+    { speaker_name: editSlots?.[1]?.speaker_name || '', profession: editSlots?.[1]?.profession || '', topic: editSlots?.[1]?.topic || '', referral_target: editSlots?.[1]?.referral_target || '', introducer: editSlots?.[1]?.introducer || '' },
   ])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -142,6 +142,7 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
           profession: s.profession,
           topic: s.topic.trim() || null,
           referral_target: s.referral_target.trim() || null,
+          introducer: s.introducer.trim() || null,
         }
       })
       .filter(Boolean)
@@ -199,7 +200,14 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
               value={slots[i].referral_target}
               onChange={e => setSlots(prev => prev.map((s, j) => j === i ? { ...s, referral_target: e.target.value } : s))}
               rows={2}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none mb-2"
+            />
+            <input
+              type="text"
+              placeholder="引言人（選填）"
+              value={slots[i].introducer}
+              onChange={e => setSlots(prev => prev.map((s, j) => j === i ? { ...s, introducer: e.target.value } : s))}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
             />
           </div>
         ))}
@@ -277,7 +285,7 @@ export default function Schedule() {
       { data: notesRows },
     ] = await Promise.all([
       supabase.from('presentations')
-        .select('id, date, slot, member_id, speaker_name, profession, topic, referral_target')
+        .select('id, date, slot, member_id, speaker_name, profession, topic, referral_target, introducer')
         .gte('date', today).order('date').order('slot').limit(300),
       supabase.from('members').select('id, name, profession').eq('status', 'active').order('name'),
       supabase.from('presentations').select('member_id, speaker_name, date').lt('date', today).order('date'),
@@ -412,6 +420,7 @@ export default function Schedule() {
                 <th className="px-4 py-3 font-normal text-gray-400">主題</th>
                 <th className="px-4 py-3 font-medium">第二位</th>
                 <th className="px-4 py-3 font-normal text-gray-400">主題</th>
+                <th className="px-4 py-3 font-normal text-gray-400">引言人</th>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
@@ -429,7 +438,7 @@ export default function Schedule() {
                   return (
                     <tr key={date} className="bg-amber-50 border-l-4 border-amber-400 hover:bg-amber-100">
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{formatDate(date)}</td>
-                      <td colSpan={4} className="px-4 py-3 text-amber-800 font-semibold">
+                      <td colSpan={5} className="px-4 py-3 text-amber-800 font-semibold">
                         {note}
                       </td>
                       <td className="px-4 py-3">
@@ -452,6 +461,7 @@ export default function Schedule() {
                       <td className="px-4 py-3"><span className="text-gray-300">—</span></td>
                       <td className="px-4 py-3"></td>
                       <td className="px-4 py-3"><span className="text-gray-300">—</span></td>
+                      <td className="px-4 py-3"></td>
                       <td className="px-4 py-3"></td>
                       <td className="px-4 py-3">
                         <div className="flex gap-2 justify-end">
@@ -482,6 +492,10 @@ export default function Schedule() {
                     </td>
                     <td className="px-4 py-3 text-gray-500">
                       {s2?.topic || <span className="text-xs text-gray-300">{s2 ? '待補' : ''}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-gray-500">
+                      {s1?.introducer && <div className="text-xs">{s1.introducer}</div>}
+                      {s2?.introducer && <div className="text-xs mt-0.5">{s2.introducer}</div>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2 justify-end">
