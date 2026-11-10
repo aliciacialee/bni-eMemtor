@@ -1,5 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+
+// Parse SpreadsheetML (.xls exported as XML) and return array of row objects { colIndex: value }
+function parseSpreadsheetML(xmlText) {
+  const parser = new DOMParser()
+  const doc = parser.parseFromString(xmlText, 'text/xml')
+  const ns = 'urn:schemas-microsoft-com:office:spreadsheet'
+  const rows = doc.getElementsByTagNameNS(ns, 'Row')
+  const result = []
+  for (const row of rows) {
+    const cells = row.getElementsByTagNameNS(ns, 'Cell')
+    const rowData = {}
+    let colIdx = 0
+    for (const cell of cells) {
+      const idxAttr = cell.getAttributeNS(ns, 'Index')
+      if (idxAttr) colIdx = parseInt(idxAttr)
+      else colIdx++
+      const data = cell.getElementsByTagNameNS(ns, 'Data')[0]
+      rowData[colIdx] = data ? data.textContent : ''
+    }
+    result.push(rowData)
+  }
+  return result
+}
+
+// Extract member stats from parsed rows
+function extractPalmsStats(rows) {
+  const SKIP = new Set(['來賓', 'BNI', '總數', '姓氏', ''])
+  const stats = []
+  // Data starts at row index 8 (row 9 in 1-based); row 8 is column headers
+  for (let i = 8; i < rows.length; i++) {
+    const r = rows[i]
+    const lastName = (r[1] || '').trim()
+    if (SKIP.has(lastName)) continue
+    const firstName = (r[2] || '').trim()
+    stats.push({
+      fullName: lastName + firstName,
+      oneOnOne: Math.round(parseFloat(r[14] || '0')),
+      guests: Math.round(parseFloat(r[13] || '0')),
+    })
+  }
+  return stats
+}
 
 export default function OneOnOne() {
   const [members, setMembers] = useState([])
@@ -8,10 +50,14 @@ export default function OneOnOne() {
   const [loading, setLoading] = useState(true)
   const [toggling, setToggling] = useState(null)
   const [dbError, setDbError] = useState(null)
+  const [palmsStats, setPalmsStats] = useState({}) // { memberId: { oneOnOne, guests } }
+  const [uploading, setUploading] = useState(false)
+  const [uploadResult, setUploadResult] = useState(null) // { matched, unmatched }
+  const fileInputRef = useRef(null)
 
   async function fetchData() {
     setLoading(true)
-    const [{ data: membersData }, { data: onoData }] = await Promise.all([
+    const [{ data: membersData }, { data: onoData }, { data: palmsData }] = await Promise.all([
       supabase
         .from('members')
         .select('id, name, profession, admin_group')
@@ -19,6 +65,7 @@ export default function OneOnOne() {
         .not('admin_group', 'is', null)
         .order('name'),
       supabase.from('one_on_ones').select('member1_id, member2_id'),
+      supabase.from('palms_stats').select('member_id, one_on_one_count, guest_count'),
     ])
 
     const mList = membersData || []
@@ -30,9 +77,71 @@ export default function OneOnOne() {
     }
     setCompleted(set)
 
+    const palmsMap = {}
+    for (const r of palmsData || []) {
+      palmsMap[r.member_id] = { oneOnOne: r.one_on_one_count, guests: r.guest_count }
+    }
+    setPalmsStats(palmsMap)
+
     const groups = [...new Set(mList.map(m => m.admin_group))].sort((a, b) => a - b)
     setActiveGroup(prev => (prev !== null ? prev : groups[0] ?? null))
     setLoading(false)
+  }
+
+  async function handlePalmsUpload(e) {
+    const file = e.target.files?.[0]
+    if (!fileInputRef.current) return
+    fileInputRef.current.value = ''
+    if (!file) return
+
+    setUploading(true)
+    setUploadResult(null)
+    setDbError(null)
+
+    try {
+      const xmlText = await file.text()
+      const rows = parseSpreadsheetML(xmlText)
+      const stats = extractPalmsStats(rows)
+
+      const normalize = s => s.replace(/\s+/g, '')
+      const matched = []
+      const unmatched = []
+
+      for (const stat of stats) {
+        const member = members.find(m => normalize(m.name) === normalize(stat.fullName))
+        if (member) {
+          matched.push({ memberId: member.id, ...stat })
+        } else {
+          unmatched.push(stat.fullName)
+        }
+      }
+
+      if (matched.length > 0) {
+        // Overwrite: delete all then insert
+        const { error: delErr } = await supabase.from('palms_stats').delete().neq('member_id', '00000000-0000-0000-0000-000000000000')
+        if (delErr) throw new Error(delErr.message)
+
+        const inserts = matched.map(m => ({
+          member_id: m.memberId,
+          one_on_one_count: m.oneOnOne,
+          guest_count: m.guests,
+        }))
+        const { error: insErr } = await supabase.from('palms_stats').insert(inserts)
+        if (insErr) throw new Error(insErr.message)
+
+        const palmsMap = {}
+        for (const m of matched) {
+          palmsMap[m.memberId] = { oneOnOne: m.oneOnOne, guests: m.guests }
+        }
+        setPalmsStats(palmsMap)
+      }
+
+      setUploadResult({ matched: matched.length, unmatched })
+    } catch (err) {
+      setDbError(err.message)
+    } finally {
+      setUploading(false)
+    }
   }
 
   useEffect(() => { fetchData() }, [])
@@ -70,24 +179,46 @@ export default function OneOnOne() {
   , 0)
   const pct = totalPairs > 0 ? Math.round((completedPairs / totalPairs) * 100) : 0
 
-  // Leaderboard — sorted by pct desc, then by gDone desc
-  const leaderboard = groups.map(g => {
-    const gMembers = members.filter(m => m.admin_group === g)
-    const gTotal = gMembers.length * (gMembers.length - 1) / 2
-    const gDone = gMembers.reduce((c, m, i) =>
-      c + gMembers.slice(i + 1).filter(m2 => completed.has(pairKey(m.id, m2.id))).length
-    , 0)
-    return { g, gDone, gTotal, pct: gTotal > 0 ? Math.round((gDone / gTotal) * 100) : 0, memberCount: gMembers.length }
-  }).sort((a, b) => b.pct - a.pct || b.gDone - a.gDone)
+  const hasPalms = Object.keys(palmsStats).length > 0
+  const groupOneOnOneTotal = groupMembers.reduce((sum, m) => sum + (palmsStats[m.id]?.oneOnOne ?? 0), 0)
+  const groupGuestTotal = groupMembers.reduce((sum, m) => sum + (palmsStats[m.id]?.guests ?? 0), 0)
 
   if (loading) return <p className="text-gray-400 text-sm">載入中…</p>
 
   return (
     <div>
-      <div className="mb-4">
-        <h1 className="text-xl font-bold text-gray-800">一對一統計</h1>
-        <p className="text-sm text-gray-400 mt-0.5">點選格子切換「已完成／未完成」</p>
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-gray-800">一對一統計</h1>
+          <p className="text-sm text-gray-400 mt-0.5">點選格子切換「已完成／未完成」</p>
+        </div>
+        <div className="flex-shrink-0">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xls"
+            className="hidden"
+            onChange={handlePalmsUpload}
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="px-3 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+          >
+            {uploading ? '上傳中…' : '上傳 PALMS 表'}
+          </button>
+        </div>
       </div>
+
+      {uploadResult && (
+        <div className={`mb-4 px-4 py-3 rounded-lg text-sm border ${uploadResult.unmatched.length > 0 ? 'bg-yellow-50 border-yellow-200 text-yellow-800' : 'bg-green-50 border-green-200 text-green-800'}`}>
+          <p className="font-medium">上傳完成：已比對 {uploadResult.matched} 位會員</p>
+          {uploadResult.unmatched.length > 0 && (
+            <p className="mt-1 text-xs">未比對到：{uploadResult.unmatched.join('、')}</p>
+          )}
+        </div>
+      )}
+
       {dbError && (
         <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
           DB 錯誤：{dbError}
@@ -127,19 +258,33 @@ export default function OneOnOne() {
             })}
           </div>
 
-          {/* Progress bar */}
-          <div className="bg-white rounded-xl shadow px-5 py-4 mb-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-700">第{activeGroup}組完成進度</span>
-              <span className="text-sm font-bold text-red-700">{completedPairs} / {totalPairs} 組（{pct}%）</span>
+          {/* Progress bar + PALMS group totals */}
+          <div className="bg-white rounded-xl shadow px-5 py-4 mb-4 flex gap-5 items-center">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium text-gray-700">第{activeGroup}組完成進度</span>
+                <span className="text-sm font-bold text-red-700">{completedPairs} / {totalPairs} 組（{pct}%）</span>
+              </div>
+              <div className="w-full bg-gray-100 rounded-full h-2.5">
+                <div
+                  className="bg-red-600 h-2.5 rounded-full transition-all duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <p className="text-xs text-gray-400 mt-1.5">{n} 位成員，共 {totalPairs} 組配對</p>
             </div>
-            <div className="w-full bg-gray-100 rounded-full h-2.5">
-              <div
-                className="bg-red-600 h-2.5 rounded-full transition-all duration-300"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-            <p className="text-xs text-gray-400 mt-1.5">{n} 位成員，共 {totalPairs} 組配對</p>
+            {hasPalms && (
+              <div className="border-l border-gray-100 pl-5 flex gap-5 flex-shrink-0">
+                <div className="text-center">
+                  <div className="text-4xl font-black text-blue-600 leading-none">{groupOneOnOneTotal}</div>
+                  <div className="text-xs text-gray-400 mt-1.5">一對一次數</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-4xl font-black text-orange-500 leading-none">{groupGuestTotal}</div>
+                  <div className="text-xs text-gray-400 mt-1.5">來賓數</div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Matrix */}
@@ -201,85 +346,112 @@ export default function OneOnOne() {
               </table>
             </div>
           )}
-          {/* Leaderboard — Ocean Race */}
-          {leaderboard.length > 0 && (
-            <div className="mt-10">
-              <h2 className="text-2xl font-black text-gray-900 mb-4 tracking-tight">組別航行排行</h2>
-              <div
-                className="rounded-3xl p-6 shadow-2xl overflow-hidden relative"
-                style={{ background: 'linear-gradient(180deg, #0c2a4a 0%, #0e4272 40%, #1565a8 100%)' }}
-              >
-                {/* Subtle vertical lane dividers */}
-                <div className="absolute inset-0 opacity-10 pointer-events-none"
-                  style={{ backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 60px, rgba(255,255,255,0.3) 60px, rgba(255,255,255,0.3) 61px)' }} />
+          {/* PALMS 統計 */}
+          {Object.keys(palmsStats).length > 0 && (() => {
+            const palmsMembers = members
+              .filter(m => m.admin_group === activeGroup && palmsStats[m.id])
+              .sort((a, b) => (palmsStats[b.id]?.oneOnOne ?? 0) - (palmsStats[a.id]?.oneOnOne ?? 0))
+            if (palmsMembers.length === 0) return null
+            return (
+              <div className="mt-8">
+                <h2 className="text-base font-bold text-gray-800 mb-3">PALMS 統計</h2>
+                <div className="bg-white rounded-xl shadow overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-gray-100 bg-gray-50">
+                        <th className="text-left px-4 py-2 font-medium text-gray-500 text-xs">會員</th>
+                        <th className="text-center px-4 py-2 font-medium text-gray-500 text-xs">一對一次數</th>
+                        <th className="text-center px-4 py-2 font-medium text-gray-500 text-xs">來賓數</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {palmsMembers.map(m => {
+                        const s = palmsStats[m.id]
+                        return (
+                          <tr key={m.id} className="hover:bg-gray-50 transition-colors">
+                            <td className="px-4 py-2.5">
+                              <div className="font-medium text-gray-800">{m.name}</div>
+                              <div className="text-xs text-gray-400">{m.profession}</div>
+                            </td>
+                            <td className="px-4 py-2.5 text-center">
+                              <span className="inline-block min-w-8 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold text-sm">
+                                {s.oneOnOne}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5 text-center">
+                              <span className="inline-block min-w-8 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 font-semibold text-sm">
+                                {s.guests}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
+          })()}
 
-                <div className="flex flex-col gap-4 relative z-10">
-                  {leaderboard.map(({ g, gDone, gTotal, pct: gPct }, rankIdx) => {
-                    const rank = rankIdx + 1
-                    const isFirst = rank === 1
-                    const shipPos = Math.max(2, Math.min(96, gPct)) // clamp so ship stays visible
-
+          {/* All-groups PALMS summary + Top 3 guests */}
+          {hasPalms && (
+            <div className="mt-10 flex flex-col gap-6">
+              {/* Groups side-by-side */}
+              <div>
+                <h2 className="text-base font-bold text-gray-800 mb-3">各組統計</h2>
+                <div className="flex gap-3 flex-wrap">
+                  {groups.map(g => {
+                    const gMembers = members.filter(m => m.admin_group === g)
+                    const gOneOnOne = gMembers.reduce((sum, m) => sum + (palmsStats[m.id]?.oneOnOne ?? 0), 0)
+                    const gGuests = gMembers.reduce((sum, m) => sum + (palmsStats[m.id]?.guests ?? 0), 0)
                     return (
-                      <div key={g} className="flex items-center gap-4">
-                        {/* Rank + label */}
-                        <div className="w-14 flex-shrink-0 text-right">
-                          <div className="text-lg leading-none">{rank === 1 ? '👑' : `#${rank}`}</div>
-                          <div className={`text-xs font-black mt-0.5 ${isFirst ? 'text-yellow-300' : 'text-blue-200'}`}>
-                            第{g}組
+                      <div key={g} className="bg-white rounded-xl shadow px-5 py-4 flex-1 min-w-28">
+                        <div className="text-xs font-bold text-gray-500 mb-3">第{g}組</div>
+                        <div className="flex gap-5">
+                          <div className="text-center">
+                            <div className="text-3xl font-black text-blue-600 leading-none">{gOneOnOne}</div>
+                            <div className="text-xs text-gray-400 mt-1">一對一</div>
                           </div>
-                        </div>
-
-                        {/* Race lane */}
-                        <div className="flex-1 relative h-12">
-                          {/* Lane background — wave stripe */}
-                          <div
-                            className={`absolute inset-0 rounded-full ${isFirst ? 'ring-2 ring-yellow-400 ring-offset-0' : ''}`}
-                            style={{
-                              background: isFirst
-                                ? 'linear-gradient(90deg, rgba(59,130,246,0.5), rgba(96,165,250,0.3))'
-                                : 'linear-gradient(90deg, rgba(30,64,110,0.8), rgba(37,99,150,0.5))',
-                              boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.3)',
-                            }}
-                          />
-                          {/* Wave shimmer lines */}
-                          <div className="absolute inset-0 rounded-full overflow-hidden opacity-20"
-                            style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(255,255,255,0.4) 30px, rgba(255,255,255,0.4) 31px)' }} />
-
-                          {/* Progress water fill */}
-                          <div
-                            className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
-                            style={{
-                              width: `${gPct}%`,
-                              background: isFirst
-                                ? 'linear-gradient(90deg, #1d4ed8, #60a5fa)'
-                                : 'linear-gradient(90deg, #1e3a5f, #2563eb)',
-                            }}
-                          />
-
-                          {/* Finish flag */}
-                          <div className="absolute right-3 top-1/2 -translate-y-1/2 text-base select-none opacity-60">🏁</div>
-
-                          {/* Ship anchor at progress point */}
-                          <div
-                            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-2xl select-none transition-all duration-700 drop-shadow-lg"
-                            style={{ left: `${shipPos}%` }}
-                          >
-                            ⛵
+                          <div className="text-center">
+                            <div className="text-3xl font-black text-orange-500 leading-none">{gGuests}</div>
+                            <div className="text-xs text-gray-400 mt-1">來賓</div>
                           </div>
-                        </div>
-
-                        {/* Stats */}
-                        <div className="w-20 flex-shrink-0 text-right">
-                          <div className={`font-black text-2xl leading-none ${isFirst ? 'text-yellow-300' : 'text-white'}`}>
-                            {gPct}%
-                          </div>
-                          <div className="text-blue-300 text-xs mt-0.5 font-semibold">{gDone}/{gTotal} 對</div>
                         </div>
                       </div>
                     )
                   })}
                 </div>
               </div>
+
+              {/* Top 3 by guests */}
+              {(() => {
+                const top3 = members
+                  .filter(m => (palmsStats[m.id]?.guests ?? 0) > 0)
+                  .sort((a, b) => (palmsStats[b.id]?.guests ?? 0) - (palmsStats[a.id]?.guests ?? 0))
+                  .slice(0, 3)
+                if (top3.length === 0) return null
+                const medals = ['🥇', '🥈', '🥉']
+                return (
+                  <div>
+                    <h2 className="text-base font-bold text-gray-800 mb-3">來賓之星</h2>
+                    <div className="bg-white rounded-xl shadow overflow-hidden">
+                      {top3.map((m, i) => (
+                        <div key={m.id} className="flex items-center gap-3 px-4 py-3 border-b border-gray-50 last:border-0">
+                          <span className="text-2xl w-8 flex-shrink-0">{medals[i]}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="font-medium text-gray-800">{m.name}</div>
+                            <div className="text-xs text-gray-400">{m.profession}</div>
+                          </div>
+                          <div className="flex items-baseline gap-1">
+                            <span className="text-3xl font-black text-orange-500 leading-none">{palmsStats[m.id].guests}</span>
+                            <span className="text-xs text-gray-400">位</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })()}
             </div>
           )}
         </>
