@@ -1,6 +1,23 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
+function buildRenewalMessage(name, renewalDateStr) {
+  const d = new Date(renewalDateStr)
+  const y = d.getFullYear()
+  const mo = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  const expiryFull = `${y}/${mo}/${day}`
+
+  // One month before expiry
+  const prev = new Date(d)
+  prev.setMonth(prev.getMonth() - 1)
+  const prevMo = String(prev.getMonth() + 1).padStart(2, '0')
+  const prevDay = String(prev.getDate()).padStart(2, '0')
+  const expiryPrev = `${prevMo}/${prevDay}`
+
+  return `${name}  晚上好\n\n☆溫馨小提醒您的會期於${expiryFull}到期✨️\n＊請於${expiryPrev}前完成所有程序\n\n●續約程序:\n1.請與副主席約時間進行續約訪談\n2.經執事委員會審核通過後由祕財通知並提供續約申請表與付款資訊 \n \n●【續約費逾期政策】\n會員應在會員資格到期日前30天繳納會員費。\n如果在到期日當天尚未支付會員費的將被視為逾期，並將收取NT$1500元逾期費。\n如果在到期日之後15天內尚未繳納會員費，該會員將失去其會員資格。\n\n有任何問題可以找秘書財務（我）協助唷！謝謝`
+}
+
 function cardColor(i) {
   if (i === 0) return { card: 'border-red-400 bg-red-50',    month: 'text-red-600' }
   if (i === 1) return { card: 'border-orange-400 bg-orange-50', month: 'text-orange-500' }
@@ -33,6 +50,13 @@ function toLocalDateStr(d) {
 export default function RenewalAlert() {
   const [months, setMonths] = useState([])  // [{ year, month, members[] }]
   const [loading, setLoading] = useState(true)
+  const [copied, setCopied] = useState(null) // member id
+
+  async function copyMessage(m) {
+    await navigator.clipboard.writeText(buildRenewalMessage(m.name, m.renewal_date))
+    setCopied(m.id)
+    setTimeout(() => setCopied(null), 2000)
+  }
 
   useEffect(() => {
     async function fetch() {
@@ -114,7 +138,16 @@ export default function RenewalAlert() {
                   <div className="flex-1 space-y-1 overflow-y-auto">
                     {members.length > 0
                       ? members.map(m => (
-                          <div key={m.id} className="bg-white/80 rounded-lg px-2 py-1.5">
+                          <div
+                            key={m.id}
+                            onClick={() => copyMessage(m)}
+                            className="relative bg-white/80 rounded-lg px-2 py-1.5 cursor-pointer hover:bg-white transition-colors active:scale-95"
+                          >
+                            {copied === m.id && (
+                              <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-green-100 z-10">
+                                <span className="text-xs font-semibold text-green-700">已複製 ✓</span>
+                              </div>
+                            )}
                             <div className="font-medium text-gray-800 text-sm">{m.name}</div>
                             <div className="text-xs text-gray-500 truncate">{m.profession}</div>
                           </div>
