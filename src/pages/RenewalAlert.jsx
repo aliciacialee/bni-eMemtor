@@ -141,7 +141,7 @@ export default function RenewalAlert() {
                           <div
                             key={m.id}
                             onClick={() => copyMessage(m)}
-                            className="relative bg-white/80 rounded-lg px-2 py-1.5 cursor-pointer hover:bg-white transition-colors active:scale-95"
+                            className="relative rounded-lg px-2 py-1.5 cursor-pointer hover:bg-black/5 transition-colors active:scale-95"
                           >
                             {copied === m.id && (
                               <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-green-100 z-10">

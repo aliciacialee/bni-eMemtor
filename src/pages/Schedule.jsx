@@ -229,6 +229,11 @@ function ScheduleModal({ members, initialDate, lockDate, editIds, editSlots, onC
   )
 }
 
+function buildInviteMessage(name, dateStr) {
+  const [y, m, d] = dateStr.split('-')
+  return `哈囉～ ${name}\n想邀請你在${y}/${parseInt(m)}/${parseInt(d)} 來做五分鐘主題專講\n這個時間上你方便嗎？`
+}
+
 function generateCopyText(date, s1, s2) {
   const [, month, day] = date.split('-')
   const dateStr = `${parseInt(month)}/${parseInt(day)}`
@@ -264,6 +269,14 @@ export default function Schedule() {
   const [noteModal, setNoteModal] = useState(null) // { date, note }
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [copiedDate, setCopiedDate] = useState(null)
+  const [copiedInvite, setCopiedInvite] = useState(null) // `${date}-${slot}`
+
+  async function handleCopyInvite(date, name, slot) {
+    await navigator.clipboard.writeText(buildInviteMessage(name, date))
+    const key = `${date}-${slot}`
+    setCopiedInvite(key)
+    setTimeout(() => setCopiedInvite(null), 2000)
+  }
 
   const fridays = getUpcomingFridays(26)
 
@@ -480,14 +493,36 @@ export default function Schedule() {
                   <tr key={date} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{formatDate(date)}</td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-gray-800">{s1?.speaker_name || <span className="text-gray-300">—</span>}</div>
+                      <div className="flex items-center gap-1">
+                        <div className="font-medium text-gray-800">{s1?.speaker_name || <span className="text-gray-300">—</span>}</div>
+                        {s1 && !s1.topic && (
+                          <button
+                            onClick={() => handleCopyInvite(date, s1.speaker_name, 1)}
+                            title="複製邀請訊息"
+                            className={`text-xs px-1.5 py-0.5 rounded transition-colors flex-shrink-0 ${copiedInvite === date + '-1' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400 hover:bg-blue-50 hover:text-blue-600'}`}
+                          >
+                            {copiedInvite === date + '-1' ? '✓' : '邀'}
+                          </button>
+                        )}
+                      </div>
                       {s1?.referral_target && <div className="text-xs text-indigo-600 mt-0.5 whitespace-pre-wrap">{s1.referral_target}</div>}
                     </td>
                     <td className="px-4 py-3 text-gray-500">
                       {s1?.topic || <span className="text-xs text-gray-300">{s1 ? '待補' : ''}</span>}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-gray-800">{s2?.speaker_name || <span className="text-gray-300">—</span>}</div>
+                      <div className="flex items-center gap-1">
+                        <div className="font-medium text-gray-800">{s2?.speaker_name || <span className="text-gray-300">—</span>}</div>
+                        {s2 && !s2.topic && (
+                          <button
+                            onClick={() => handleCopyInvite(date, s2.speaker_name, 2)}
+                            title="複製邀請訊息"
+                            className={`text-xs px-1.5 py-0.5 rounded transition-colors flex-shrink-0 ${copiedInvite === date + '-2' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400 hover:bg-blue-50 hover:text-blue-600'}`}
+                          >
+                            {copiedInvite === date + '-2' ? '✓' : '邀'}
+                          </button>
+                        )}
+                      </div>
                       {s2?.referral_target && <div className="text-xs text-indigo-600 mt-0.5 whitespace-pre-wrap">{s2.referral_target}</div>}
                     </td>
                     <td className="px-4 py-3 text-gray-500">
