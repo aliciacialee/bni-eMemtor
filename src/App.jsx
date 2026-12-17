@@ -6,6 +6,8 @@ import Schedule from './pages/Schedule'
 import Dashboard from './pages/Dashboard'
 import ChainList from './pages/ChainList'
 import OneOnOne from './pages/OneOnOne'
+import Survey from './pages/Survey'
+import SurveyResults from './pages/SurveyResults'
 
 const NAV = [
   { to: '/', label: '會員管理' },
@@ -49,17 +51,27 @@ function Layout({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
-      <Layout>
-        <Routes>
-          <Route path="/" element={<Members />} />
-          <Route path="/renewal" element={<RenewalAlert />} />
-          <Route path="/history" element={<PresentationHistory />} />
-          <Route path="/schedule" element={<Schedule />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/chains" element={<ChainList />} />
-          <Route path="/one-on-one" element={<OneOnOne />} />
-        </Routes>
-      </Layout>
+      <Routes>
+        {/* 問卷頁面獨立顯示，不帶管理工具的導覽列 */}
+        <Route path="/survey/xintiandi-1216" element={<Survey />} />
+        <Route path="/survey/xintiandi-1216/results" element={<SurveyResults />} />
+        <Route
+          path="*"
+          element={
+            <Layout>
+              <Routes>
+                <Route path="/" element={<Members />} />
+                <Route path="/renewal" element={<RenewalAlert />} />
+                <Route path="/history" element={<PresentationHistory />} />
+                <Route path="/schedule" element={<Schedule />} />
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/chains" element={<ChainList />} />
+                <Route path="/one-on-one" element={<OneOnOne />} />
+              </Routes>
+            </Layout>
+          }
+        />
+      </Routes>
     </BrowserRouter>
   )
 }
