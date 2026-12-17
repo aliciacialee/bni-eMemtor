@@ -97,9 +97,16 @@ export default function Survey() {
       return
     }
     setStatus('sending')
-    const { error } = await supabase
-      .from('survey_responses')
-      .insert({ survey_id: survey.id, respondent, answers })
+    // 題目文字和答案一起存，日後改題目或換問卷時，舊資料仍看得懂
+    const content = allQuestions
+      .filter((q) => answers[q.id] !== undefined && answers[q.id] !== '')
+      .map((q) => ({ id: q.id, question: q.label, answer: answers[q.id] }))
+    const { error } = await supabase.from('survey_responses').insert({
+      event_name: survey.eventName,
+      event_date: survey.eventDate,
+      respondent,
+      answers: content,
+    })
     if (error) {
       setStatus('error')
       setErrorMsg(error.message)

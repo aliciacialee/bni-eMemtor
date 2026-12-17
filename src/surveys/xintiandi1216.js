@@ -4,7 +4,8 @@ const MEMBERS = ['Anna', '韋鴒', '芷菱', 'Robin', '沛亞', 'David', 'Sylvie
 const AMBASSADORS = ['俞萱（助理大使）', '政儒（助理大使）']
 
 export const survey = {
-  id: 'xintiandi-2026-12-16',
+  eventName: '新天地 12/16 線上交流',
+  eventDate: '2026-12-16',
   chapter: 'BNI NEXUS 新天地',
   title: '12/16 線上交流｜滿意度問卷',
   intro: '謝謝你參加 12/16 的線上交流！花 2 分鐘告訴我們你的感受，幫助下一次辦得更好。',

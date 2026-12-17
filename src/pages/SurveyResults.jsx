@@ -30,12 +30,19 @@ export default function SurveyResults() {
   useEffect(() => {
     supabase
       .from('survey_responses')
-      .select('respondent, answers, created_at')
-      .eq('survey_id', survey.id)
-      .order('created_at')
+      .select('respondent, answers, submitted_at')
+      .eq('event_name', survey.eventName)
+      .eq('event_date', survey.eventDate)
+      .order('submitted_at')
       .then(({ data, error }) => {
         if (error) setError(error.message)
-        setRows(data || [])
+        // answers 是 [{ id, question, answer }]，轉成 { id: answer } 方便統計
+        setRows(
+          (data || []).map((r) => ({
+            ...r,
+            answers: Object.fromEntries((r.answers || []).map((a) => [a.id, a.answer])),
+          })),
+        )
         setLoading(false)
       })
   }, [])
