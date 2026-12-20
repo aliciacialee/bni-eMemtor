@@ -62,7 +62,7 @@ const PHASES = [
   },
   {
     name: '出村',
-    steps: [{ key: 'graduation', label: '公告出村', note: '勾選後此人流程完成' }],
+    steps: [{ key: 'graduation', label: '公告出村', note: '勾選後此人流程完成，會員管理同步標記已出村' }],
   },
 ]
 const ALL_STEPS = PHASES.flatMap((p, pi) => p.steps.map(s => ({ ...s, phase: p.name, phaseIndex: pi })))
@@ -373,12 +373,14 @@ function CandidateCard({ o, expanded, onToggle, onEdit, onOath, onChanged }) {
       setBusy(step.key)
       const d = today()
       await setStep(o.id, 'graduation', d, { status: 'completed', completed_at: d })
+      if (o.member_id) await supabase.from('members').update({ is_graduated: true }).eq('id', o.member_id)
       setBusy(null)
       return onChanged()
     }
     if (step.key === 'graduation' && checked) {
       setBusy(step.key)
       await setStep(o.id, 'graduation', null, { status: 'in_progress', completed_at: null })
+      if (o.member_id) await supabase.from('members').update({ is_graduated: false }).eq('id', o.member_id)
       setBusy(null)
       return onChanged()
     }
