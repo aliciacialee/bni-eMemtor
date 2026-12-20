@@ -10,6 +10,7 @@ import Onboarding from './pages/Onboarding'
 import Survey from './pages/Survey'
 import SurveyResults from './pages/SurveyResults'
 import RegionStats from './pages/RegionStats'
+import RegionDashboard from './pages/RegionDashboard'
 
 const NAV = [
   { to: '/', label: '會員管理' },
@@ -58,8 +59,9 @@ export default function App() {
         {/* 問卷頁面獨立顯示，不帶管理工具的導覽列 */}
         <Route path="/survey/xintiandi-1216" element={<Survey />} />
         <Route path="/survey/xintiandi-1216/results" element={<SurveyResults />} />
-        {/* 區域統計頁（A、B、C 區共用），也不帶新太洋的導覽列 */}
-        <Route path="/region" element={<RegionStats />} />
+        {/* 區域統計（A、B、C 區共用），也不帶新太洋的導覽列：總部看 Dashboard，各分會到 input 填數字 */}
+        <Route path="/region" element={<RegionDashboard />} />
+        <Route path="/region/input" element={<RegionStats />} />
         <Route
           path="*"
           element={
