@@ -6,11 +6,13 @@ import Schedule from './pages/Schedule'
 import Dashboard from './pages/Dashboard'
 import ChainList from './pages/ChainList'
 import OneOnOne from './pages/OneOnOne'
+import Onboarding from './pages/Onboarding'
 import Survey from './pages/Survey'
 import SurveyResults from './pages/SurveyResults'
 
 const NAV = [
   { to: '/', label: '會員管理' },
+  { to: '/onboarding', label: '新會員入會' },
   { to: '/renewal', label: '續約提醒' },
   { to: '/history', label: '專講歷程' },
   { to: '/schedule', label: '排程管理' },
@@ -61,6 +63,7 @@ export default function App() {
             <Layout>
               <Routes>
                 <Route path="/" element={<Members />} />
+                <Route path="/onboarding" element={<Onboarding />} />
                 <Route path="/renewal" element={<RenewalAlert />} />
                 <Route path="/history" element={<PresentationHistory />} />
                 <Route path="/schedule" element={<Schedule />} />
