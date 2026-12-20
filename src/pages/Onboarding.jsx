@@ -518,14 +518,22 @@ export default function Onboarding() {
     cancelled: rows.filter(r => r.status === 'cancelled').length,
   }), [rows])
 
-  const phaseCounts = useMemo(() => {
-    const c = PHASES.map(() => 0)
+  // 每個階段目前有哪些人（停留最久的排前面）
+  const phaseMembers = useMemo(() => {
+    const groups = PHASES.map(() => [])
     rows.filter(r => r.status === 'in_progress').forEach(r => {
-      const { current } = progressOf(r)
-      c[current ? current.phaseIndex : PHASES.length - 1]++
+      const { current, lastDate } = progressOf(r)
+      groups[current ? current.phaseIndex : PHASES.length - 1].push({ ...r, lastDate })
     })
-    return c
+    groups.forEach(g => g.sort((a, b) => a.lastDate.localeCompare(b.lastDate)))
+    return groups
   }, [rows])
+
+  function jumpTo(id) {
+    setPhaseFilter(null)
+    setExpanded(id)
+    setTimeout(() => document.getElementById(`ob-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  }
 
   const visible = useMemo(() => {
     let list = rows.filter(r => r.status === statusFilter)
@@ -571,18 +579,44 @@ export default function Onboarding() {
       </div>
 
       {statusFilter === 'in_progress' && counts.in_progress > 0 && (
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-4">
           {PHASES.map((p, i) => (
-            <button
+            <div
               key={p.name}
-              onClick={() => setPhaseFilter(phaseFilter === i ? null : i)}
-              className={`rounded-xl px-3 py-2 text-left border transition-colors ${
-                phaseFilter === i ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-white hover:border-red-300'
+              className={`rounded-xl px-3 py-2 border transition-colors ${
+                phaseFilter === i ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-white'
               }`}
             >
-              <div className="text-xs text-gray-500">{i + 1}. {p.name}</div>
-              <div className={`text-lg font-bold ${phaseCounts[i] ? 'text-gray-800' : 'text-gray-300'}`}>{phaseCounts[i]}</div>
-            </button>
+              <button
+                onClick={() => setPhaseFilter(phaseFilter === i ? null : i)}
+                className="w-full flex items-center justify-between text-xs text-gray-500 hover:text-red-700"
+                title="只看這個階段"
+              >
+                <span>{i + 1}. {p.name}</span>
+                <span className="text-gray-400">{phaseMembers[i].length || ''}</span>
+              </button>
+              <div className="flex flex-wrap gap-1 mt-1.5 min-h-[1.5rem]">
+                {phaseMembers[i].length === 0 ? (
+                  <span className="text-xs text-gray-300">—</span>
+                ) : (
+                  phaseMembers[i].map(m => {
+                    const stay = daysSince(m.lastDate)
+                    return (
+                      <button
+                        key={m.id}
+                        onClick={() => jumpTo(m.id)}
+                        title={`${m.profession} · 已停留 ${stay} 天`}
+                        className={`px-2 py-0.5 rounded-full text-xs font-medium hover:ring-2 hover:ring-red-300 ${PHASE_COLORS[i]} ${
+                          stay >= 14 ? 'ring-1 ring-red-500' : stay >= 7 ? 'ring-1 ring-orange-400' : ''
+                        }`}
+                      >
+                        {m.name}
+                      </button>
+                    )
+                  })
+                )}
+              </div>
+            </div>
           ))}
         </div>
       )}
@@ -601,8 +635,8 @@ export default function Onboarding() {
       ) : (
         <div className="space-y-3">
           {visible.map(o => (
+            <div key={o.id} id={`ob-${o.id}`} className="scroll-mt-4">
             <CandidateCard
-              key={o.id}
               o={o}
               expanded={expanded === o.id}
               onToggle={() => setExpanded(expanded === o.id ? null : o.id)}
@@ -610,6 +644,7 @@ export default function Onboarding() {
               onOath={setOathFor}
               onChanged={fetchRows}
             />
+            </div>
           ))}
         </div>
       )}
