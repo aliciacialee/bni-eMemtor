@@ -3,7 +3,7 @@
 export const FIELDS = [
   { key: 'joined', label: '已入會', short: '已入會', en: 'Members', color: 'text-emerald-700' },
   { key: 'confirmed', label: '籌備會', short: '籌備會', en: 'Launch', color: 'text-sky-700' },
-  { key: 'prospective', label: '準備加入', short: '準備', en: 'Prospects', color: 'text-violet-700' },
+  { key: 'prospective', label: '準備加入', short: '準備', en: 'Fill', color: 'text-violet-700' },
   { key: 'at_risk', label: '三個月內可能流失', short: '可能流失', en: 'Drop in 3mo', color: 'text-red-700' },
 ]
 export const EMPTY = { joined: 0, confirmed: 0, prospective: 0, at_risk: 0 }
