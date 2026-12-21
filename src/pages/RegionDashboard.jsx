@@ -149,8 +149,6 @@ export default function RegionDashboard() {
 
   const launched = chapters.filter(c => c.status === 'launched').length
   const preparing = chapters.length - launched
-  const stale = rows.filter(r => r.staleDays === null || r.staleDays >= STALE_DAYS)
-  const atRiskChapters = rows.filter(r => r.now.at_risk > 0)
 
   const sortedRows = [...rows].sort((a, b) => (a.ch.sort_order || 0) - (b.ch.sort_order || 0))
 
@@ -212,21 +210,6 @@ export default function RegionDashboard() {
                 </div>
               </div>
             </section>
-
-            {/* 需要注意 */}
-            {(stale.length > 0 || atRiskChapters.length > 0) && (
-              <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
-                <div className="mb-1 font-bold text-amber-800">需要注意</div>
-                <ul className="space-y-1 text-amber-900">
-                  {stale.length > 0 && (
-                    <li>・{stale.length} 個分會超過 {STALE_DAYS} 天沒有更新：{stale.map(r => r.ch.name).join('、')}</li>
-                  )}
-                  {atRiskChapters.length > 0 && (
-                    <li>・有可能流失的分會：{atRiskChapters.map(r => `${r.ch.name} ${r.now.at_risk} 人`).join('、')}</li>
-                  )}
-                </ul>
-              </section>
-            )}
 
             {/* 趨勢 */}
             <section className="rounded-xl bg-white p-4 shadow-sm">
