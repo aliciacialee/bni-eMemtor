@@ -31,28 +31,28 @@ function isoWeek(monday) {
   return { year: thu.getFullYear(), week: Math.ceil(((thu - jan1) / 86400000 + 1) / 7) }
 }
 
-// 一個活動在某一天的小卡
-function Chip({ e, day, compact }) {
+// 一個活動在這一週的區段（多日活動合併成一條，跨週時在下一週接續）
+function Chip({ seg, compact }) {
+  const { e, cont, more } = seg
   const c = catOf(e.category)
-  const multi = e.end_date !== e.start_date
-  const cont = day > e.start_date // 多日活動的第二天之後
+  const days = daysBetween(e.start_date, e.end_date) + 1
   const firstTime = (e.time_text || '').split('、')[0]
   return (
     <div
-      className={`rounded-md border-l-4 px-2 py-1 ${c.chip} ${cont ? 'opacity-60' : ''}`}
-      title={[e.title, e.time_text, e.location, e.note].filter(Boolean).join('｜')}
+      className={`h-full rounded-md border-l-4 px-2 py-1 ${c.chip} ${cont ? 'rounded-l-none border-l-0 border-dashed' : ''} ${more ? 'rounded-r-none' : ''}`}
+      title={[e.title, days > 1 ? `${md(e.start_date)}–${md(e.end_date)}` : '', e.time_text, e.location, e.note].filter(Boolean).join('｜')}
     >
-      <div className={`font-semibold leading-tight ${compact ? 'text-xs' : 'text-sm'}`}>
+      <div className={`truncate font-semibold leading-tight ${compact ? 'text-xs' : 'text-sm'}`}>
+        {cont && '← '}
         {e.title}
-        {multi && <span className="ml-1 font-normal opacity-70">{cont ? '（續）' : `・${daysBetween(e.start_date, e.end_date) + 1}天`}</span>}
+        {days > 1 && <span className="ml-1 font-normal opacity-70">{`${md(e.start_date)}–${md(e.end_date)}・${days}天`}</span>}
+        {more && ' →'}
       </div>
-      {!cont && (
-        <div className={`leading-tight opacity-80 ${compact ? 'text-[11px]' : 'text-xs'}`}>
-          {compact ? (e.time_text?.includes('、') ? '上午＋下午' : firstTime) : e.time_text}
-          {!compact && e.location && `・${e.location}`}
-        </div>
-      )}
-      {!cont && !compact && e.note && <div className="text-[11px] leading-tight opacity-70">{e.note}</div>}
+      <div className={`truncate leading-tight opacity-80 ${compact ? 'text-[11px]' : 'text-xs'}`}>
+        {compact ? (e.time_text?.includes('、') ? '上午＋下午' : firstTime) : e.time_text}
+        {e.location && `・${e.location}`}
+      </div>
+      {!compact && e.note && <div className="text-[11px] leading-tight opacity-70">{e.note}</div>}
     </div>
   )
 }
@@ -93,9 +93,27 @@ export default function RegionCalendar() {
     const out = []
     for (let mon = first; mon <= last; mon = addDays(mon, 7)) {
       const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i))
-      const byDay = days.map(d => filtered.filter(e => e.start_date <= d && e.end_date >= d))
-      const count = new Set(byDay.flat().map(e => e.id)).size
-      out.push({ mon, days, byDay, count, ...isoWeek(mon) })
+      const sun = days[6]
+      const segs = filtered
+        .filter(e => e.start_date <= sun && e.end_date >= mon)
+        .map(e => {
+          const from = e.start_date < mon ? mon : e.start_date
+          const to = e.end_date > sun ? sun : e.end_date
+          return { e, from, to, col: daysBetween(mon, from), span: daysBetween(from, to) + 1, cont: e.start_date < mon, more: e.end_date > sun }
+        })
+        .sort((a, b) => a.col - b.col || b.span - a.span || (a.e.time_text || '').localeCompare(b.e.time_text || ''))
+      // 排列：同一列不重疊，多日活動成一條橫跨的長條
+      const lanes = []
+      segs.forEach(sg => {
+        let li = lanes.findIndex(end => end < sg.col)
+        if (li === -1) {
+          li = lanes.length
+          lanes.push(-1)
+        }
+        lanes[li] = sg.col + sg.span - 1
+        sg.lane = li
+      })
+      out.push({ mon, days, segs, laneCount: lanes.length, count: segs.length, ...isoWeek(mon) })
     }
     return out
   }, [events, filtered, showPast, thisMonday])
@@ -202,9 +220,15 @@ export default function RegionCalendar() {
                   )}
 
                   <section className={`overflow-hidden rounded-xl bg-white shadow-sm ${isThis ? 'ring-2 ring-amber-400' : ''}`}>
-                    {/* 電腦版：一週七格 */}
-                    <div className="hidden grid-cols-[88px_repeat(7,minmax(0,1fr))] md:grid">
-                      <div className={`flex flex-col justify-center border-r border-gray-100 px-2 py-2 text-center ${isThis ? 'bg-amber-50' : 'bg-gray-50'}`}>
+                    {/* 電腦版：一週七格，多日活動畫成一條橫跨的長條 */}
+                    <div
+                      className="hidden grid-cols-[88px_repeat(7,minmax(0,1fr))] md:grid"
+                      style={{ gridTemplateRows: `auto repeat(${Math.max(1, w.laneCount)}, minmax(44px, auto)) 6px` }}
+                    >
+                      <div
+                        className={`flex flex-col justify-center border-r border-gray-100 px-2 py-2 text-center ${isThis ? 'bg-amber-50' : 'bg-gray-50'}`}
+                        style={{ gridColumn: 1, gridRow: '1 / -1' }}
+                      >
                         <div className="text-sm font-bold text-gray-700">W{w.week}</div>
                         <div className="text-[11px] text-gray-500">
                           {md(w.days[0])}–{md(w.days[6])}
@@ -212,20 +236,32 @@ export default function RegionCalendar() {
                         {isThis && <div className="mt-1 text-[11px] font-semibold text-amber-700">本週</div>}
                         {!isThis && w.count > 0 && <div className="mt-1 text-[11px] text-gray-400">{w.count} 場</div>}
                       </div>
-                      {w.days.map((d, i) => {
-                        const isToday = d === now
-                        return (
-                          <div
-                            key={d}
-                            className={`min-h-[72px] space-y-1 border-r border-gray-100 p-1.5 last:border-r-0 ${i >= 5 ? 'bg-rose-50/30' : ''} ${isToday ? 'bg-amber-50' : ''} ${d < now ? 'opacity-50' : ''}`}
-                          >
-                            <div className={`text-xs ${isToday ? 'font-bold text-amber-700' : 'text-gray-400'}`}>{md(d)}</div>
-                            {w.byDay[i].map(e => (
-                              <Chip key={e.id} e={e} day={d} compact />
-                            ))}
-                          </div>
-                        )
-                      })}
+                      {/* 每一天的底色與日期 */}
+                      {w.days.map((d, i) => (
+                        <div
+                          key={`bg-${d}`}
+                          className={`border-r border-gray-100 last:border-r-0 ${i >= 5 ? 'bg-rose-50/40' : ''} ${d === now ? 'bg-amber-50' : ''}`}
+                          style={{ gridColumn: i + 2, gridRow: '1 / -1' }}
+                        />
+                      ))}
+                      {w.days.map((d, i) => (
+                        <div
+                          key={`d-${d}`}
+                          className={`px-1.5 pt-1 text-xs ${d === now ? 'font-bold text-amber-700' : 'text-gray-400'}`}
+                          style={{ gridColumn: i + 2, gridRow: 1 }}
+                        >
+                          {md(d)}
+                        </div>
+                      ))}
+                      {w.segs.map(sg => (
+                        <div
+                          key={`${sg.e.id}-${w.mon}`}
+                          className={`px-0.5 py-0.5 ${sg.to < now ? 'opacity-50' : ''}`}
+                          style={{ gridColumn: `${sg.col + 2} / span ${sg.span}`, gridRow: sg.lane + 2 }}
+                        >
+                          <Chip seg={sg} compact />
+                        </div>
+                      ))}
                     </div>
 
                     {/* 手機版：一週一張卡，只列有活動的日子 */}
@@ -238,21 +274,29 @@ export default function RegionCalendar() {
                         {isThis && <span className="text-xs font-semibold text-amber-700">本週</span>}
                         <span className="ml-auto text-xs text-gray-400">{w.count ? `${w.count} 場` : '無活動'}</span>
                       </div>
-                      {w.days.map((d, i) =>
-                        w.byDay[i].length ? (
-                          <div key={d} className={`flex gap-3 border-b border-gray-50 px-3 py-2 last:border-b-0 ${d < now ? 'opacity-50' : ''}`}>
-                            <div className="w-10 shrink-0 text-center">
-                              <div className={`text-sm font-bold ${d === now ? 'text-amber-700' : 'text-gray-800'}`}>{md(d)}</div>
-                              <div className={`text-xs ${i >= 5 ? 'text-rose-500' : 'text-gray-400'}`}>週{WEEK[i]}</div>
+                      {w.segs.map(sg => {
+                        const multi = sg.span > 1
+                        const wdFrom = WEEK[sg.col]
+                        const wdTo = WEEK[sg.col + sg.span - 1]
+                        const weekend = sg.col >= 5
+                        return (
+                          <div key={`m-${sg.e.id}-${w.mon}`} className={`flex gap-3 border-b border-gray-50 px-3 py-2 last:border-b-0 ${sg.to < now ? 'opacity-50' : ''}`}>
+                            <div className="w-12 shrink-0 text-center">
+                              <div className={`text-sm font-bold leading-tight ${sg.from <= now && sg.to >= now ? 'text-amber-700' : 'text-gray-800'}`}>
+                                {md(sg.from)}
+                                {multi && <div className="text-xs font-semibold text-gray-500">–{md(sg.to)}</div>}
+                              </div>
+                              <div className={`text-xs ${weekend ? 'text-rose-500' : 'text-gray-400'}`}>
+                                週{wdFrom}
+                                {multi && `–${wdTo}`}
+                              </div>
                             </div>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              {w.byDay[i].map(e => (
-                                <Chip key={e.id} e={e} day={d} />
-                              ))}
+                            <div className="min-w-0 flex-1">
+                              <Chip seg={sg} />
                             </div>
                           </div>
-                        ) : null,
-                      )}
+                        )
+                      })}
                     </div>
                   </section>
                 </div>
