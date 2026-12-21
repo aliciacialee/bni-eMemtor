@@ -8,7 +8,7 @@ const INDUSTRIES = {
   沛亞: '牙科諮詢',
   David: '私廚會所',
 }
-const DNA = ['俞萱（DnA）', '政儒（DnA）']
+const DNA = ['Alicia（DnA）', '俞萱（DnA）', '政儒（DnA）']
 
 const isMember = (_answers, respondent) => Boolean(INDUSTRIES[respondent])
 
@@ -24,7 +24,7 @@ export const survey = {
   // 送出成功後的提醒（只給會員看）
   doneNote: (respondent) =>
     INDUSTRIES[respondent]
-      ? '請主動找 DnA（俞萱、政儒）約時間，一起把你的 30 秒自我介紹精煉到最好。\n12/29（二）早上 6:30 早起練習會，就用這份自我介紹上場！'
+      ? '請主動找 DnA（Alicia、俞萱、政儒）約時間，一起把你的 30 秒自我介紹精煉到最好。\n12/29（二）早上 6:30 早起練習會，就用這份自我介紹上場！'
       : null,
   sections: [
     {
