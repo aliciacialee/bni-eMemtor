@@ -125,16 +125,14 @@ export default function RegionDashboard() {
       chapters.map(ch => {
         const rec = latestOnOrBefore(counts, ch.id, date)
         const now = rec || EMPTY
-        const week = latestOnOrBefore(counts, ch.id, addDays(date, -7)) || EMPTY
         const staleDays = rec ? daysBetween(rec.report_date, date) : null
-        return { ch, now, week, rec, staleDays }
+        return { ch, now, rec, staleDays }
       }),
     [chapters, counts, date],
   )
 
   const region = sum(rows.map(r => r.now))
   const regionYesterday = totalsOn(chapters, addDays(date, -1))
-  const regionWeek = sum(rows.map(r => r.week))
 
   const series = useMemo(() => {
     const first = counts.length ? counts[0].report_date : date
@@ -199,7 +197,6 @@ export default function RegionDashboard() {
                     <div className="mt-1 flex gap-3">
                       <Change value={region[f.key] - regionYesterday[f.key]} suffix=" 較前一天" />
                     </div>
-                    <div><Change value={region[f.key] - regionWeek[f.key]} suffix=" 較 7 天前" /></div>
                   </div>
                 ))}
                 <div className="col-span-2 rounded-xl bg-slate-800 p-4 text-white shadow-sm md:col-span-1">
@@ -236,7 +233,7 @@ export default function RegionDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedRows.map(({ ch, now, week, rec, staleDays }) => {
+                    {sortedRows.map(({ ch, now, rec, staleDays }) => {
                       const tag = launchLabel(ch, date)
                       const isStale = staleDays === null || staleDays >= STALE_DAYS
                       return (
@@ -248,7 +245,6 @@ export default function RegionDashboard() {
                           </td>
                           <td className="px-2 py-2.5 text-right">
                             <span className="font-bold tabular-nums text-emerald-700">{now.joined}</span>
-                            <div><Change value={now.joined - week.joined} suffix=" 7 天" /></div>
                           </td>
                           <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-sky-700">{now.confirmed}</td>
                           <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-violet-700">{now.prospective}</td>
