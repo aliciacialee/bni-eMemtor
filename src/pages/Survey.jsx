@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { survey, allQuestions } from '../surveys/xintiandi1216'
 
 const RATING_HINT = { 1: '很不滿意', 5: '非常滿意' }
 
@@ -72,7 +71,9 @@ function Choice({ type, options, value, onChange, name }) {
   )
 }
 
-export default function Survey() {
+const isEmpty = (v) => v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
+
+export default function Survey({ survey }) {
   const [respondent, setRespondent] = useState('')
   const [answers, setAnswers] = useState({})
   const [missing, setMissing] = useState([])
@@ -84,12 +85,19 @@ export default function Survey() {
     setMissing((m) => m.filter((x) => x !== id))
   }
 
+  // 依填答者與已填答案，決定要顯示哪些區塊與題目
+  const visibleSections = survey.sections
+    .filter((sec) => !sec.showIf || sec.showIf(answers, respondent))
+    .map((sec) => ({ ...sec, questions: sec.questions.filter((q) => !q.showIf || q.showIf(answers, respondent)) }))
+  const visibleQuestions = visibleSections.flatMap((s) => s.questions)
+  const industry = survey.industries?.[respondent]
+
   async function handleSubmit(e) {
     e.preventDefault()
     const miss = []
     if (!respondent) miss.push('respondent')
-    for (const q of allQuestions) {
-      if (q.required && (answers[q.id] === undefined || answers[q.id] === '')) miss.push(q.id)
+    for (const q of visibleQuestions) {
+      if (q.required && isEmpty(answers[q.id])) miss.push(q.id)
     }
     if (miss.length) {
       setMissing(miss)
@@ -98,9 +106,10 @@ export default function Survey() {
     }
     setStatus('sending')
     // 題目文字和答案一起存，日後改題目或換問卷時，舊資料仍看得懂
-    const content = allQuestions
-      .filter((q) => answers[q.id] !== undefined && answers[q.id] !== '')
+    const content = visibleQuestions
+      .filter((q) => !isEmpty(answers[q.id]))
       .map((q) => ({ id: q.id, question: q.label, answer: answers[q.id] }))
+    if (industry) content.unshift({ id: 'industry', question: '行業別', answer: industry })
     const { error } = await supabase.from('survey_responses').insert({
       event_name: survey.eventName,
       event_date: survey.eventDate,
@@ -132,8 +141,16 @@ export default function Survey() {
         {header}
         <main className="mx-auto max-w-xl px-5 py-12 text-center">
           <p className="text-4xl text-[#C9A45C]" aria-hidden="true">✓</p>
-          <h2 className="mt-3 text-xl font-bold text-[#0F1B2D]">已收到，謝謝你！</h2>
+          <h2 className="mt-3 text-xl font-bold text-[#0F1B2D]">送出成功，謝謝你！</h2>
           <p className="mt-2 text-sm text-slate-600">你的回饋會用在下一次活動的安排。</p>
+          {survey.doneNote?.(respondent) && (
+            <div className="mt-6 rounded-xl border-2 border-[#C9A45C] bg-white p-5 text-left">
+              <p className="text-xs font-bold tracking-[0.25em] text-[#8A6A2E]">下一步</p>
+              <p className="mt-2 whitespace-pre-line leading-relaxed text-[#0F1B2D]">
+                {survey.doneNote(respondent)}
+              </p>
+            </div>
+          )}
         </main>
       </div>
     )
@@ -168,9 +185,14 @@ export default function Survey() {
           </select>
         </section>
 
-        {survey.sections.map((sec) => (
+        {visibleSections.map((sec) => (
           <div key={sec.title} className="space-y-3">
             <h2 className="px-1 text-xs font-bold tracking-[0.25em] text-[#8A6A2E]">{sec.title}</h2>
+            {sec.showIndustry && industry && (
+              <p className="rounded-xl bg-[#0F1B2D] px-5 py-3 text-sm text-[#F5F1E8]">
+                你的行業別：<span className="font-bold text-[#C9A45C]">{industry}</span>
+              </p>
+            )}
             {sec.questions.map((q) => {
               const n = qNo++
               const isMissing = missing.includes(q.id)
@@ -198,11 +220,11 @@ export default function Survey() {
                   {q.type === 'text' && (
                     <textarea
                       aria-label={q.label}
-                      rows={4}
+                      rows={q.rows || 4}
                       value={answers[q.id] || ''}
                       onChange={(e) => setAnswer(q.id, e.target.value)}
                       className="w-full rounded-lg border border-slate-300 p-3 text-sm focus:border-[#C9A45C] focus:outline-none"
-                      placeholder="想到什麼都可以寫"
+                      placeholder={q.placeholder || '想到什麼都可以寫'}
                     />
                   )}
                   {isMissing && <p className="mt-2 text-sm text-red-500">這題必填</p>}

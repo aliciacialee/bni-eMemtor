@@ -87,4 +87,3 @@ export const survey = {
   ],
 }
 
-export const allQuestions = survey.sections.flatMap((s) => s.questions)

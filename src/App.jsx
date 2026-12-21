@@ -9,6 +9,8 @@ import OneOnOne from './pages/OneOnOne'
 import Onboarding from './pages/Onboarding'
 import Survey from './pages/Survey'
 import SurveyResults from './pages/SurveyResults'
+import { survey as survey1216 } from './surveys/xintiandi1216'
+import { survey as survey1223 } from './surveys/xintiandi1223'
 import RegionStats from './pages/RegionStats'
 import RegionDashboard from './pages/RegionDashboard'
 import RegionMembers from './pages/RegionMembers'
@@ -58,8 +60,10 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         {/* 問卷頁面獨立顯示，不帶管理工具的導覽列 */}
-        <Route path="/survey/xintiandi-1216" element={<Survey />} />
-        <Route path="/survey/xintiandi-1216/results" element={<SurveyResults />} />
+        <Route path="/survey/xintiandi-1216" element={<Survey survey={survey1216} />} />
+        <Route path="/survey/xintiandi-1216/results" element={<SurveyResults survey={survey1216} />} />
+        <Route path="/survey/xintiandi-1223" element={<Survey survey={survey1223} />} />
+        <Route path="/survey/xintiandi-1223/results" element={<SurveyResults survey={survey1223} />} />
         {/* 區域統計（A、B、C 區共用），也不帶新太洋的導覽列：總部看 Dashboard，各分會到 input 填數字 */}
         <Route path="/region" element={<RegionDashboard />} />
         <Route path="/region/input" element={<RegionStats />} />
