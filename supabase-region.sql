@@ -45,5 +45,6 @@ insert into region_chapters (name, name_en, status, launch_date, sort_order) val
   ('新同心', null,        'launched',  null,         5),
   ('新生活', null,        'launched',  null,         6),
   ('新元享', null,        'launched',  null,         7),
-  ('新能量', null,        'launched',  null,         8)
+  ('新能量', null,        'launched',  null,         8),
+  ('新勢力', null,        'launched',  null,         9)
 on conflict (name) do nothing;
