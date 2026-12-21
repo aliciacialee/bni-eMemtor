@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { FIELDS, ZONES, EMPTY, today, addDays, shortDate, sum, latestOnOrBefore, launchLabel, Delta, ChapterName } from '../lib/region'
+import { FIELDS, EMPTY, today, addDays, shortDate, sum, latestOnOrBefore, launchLabel, Delta, ChapterName } from '../lib/region'
 
 // 區域分會人數：每日填寫頁（/region/input）
 // 每天填一次：沒填的分會沿用最近一次的數字，存檔時一併寫成當天紀錄
@@ -45,7 +45,6 @@ function ChapterSettings({ chapters, onSaved }) {
         .update({
           name: r.name.trim(),
           name_en: (r.name_en || '').trim() || null,
-          zone: r.zone || null,
           status: r.status,
           launch_date: r.launch_date || null,
         })
@@ -82,15 +81,9 @@ function ChapterSettings({ chapters, onSaved }) {
   return (
     <div className="space-y-3">
       {rows.map(r => (
-        <div key={r.id} className="grid grid-cols-2 gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:grid-cols-[1fr_1fr_0.8fr_1fr_1.2fr_auto] sm:items-center">
+        <div key={r.id} className="grid grid-cols-2 gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:grid-cols-[1fr_1fr_1fr_1.2fr_auto] sm:items-center">
           <input className={input} value={r.name} onChange={e => set(r.id, 'name', e.target.value)} aria-label="分會名稱" />
           <input className={input} value={r.name_en || ''} onChange={e => set(r.id, 'name_en', e.target.value)} placeholder="英文名" aria-label="英文名" />
-          <select className={input} value={r.zone || ''} onChange={e => set(r.id, 'zone', e.target.value)} aria-label="所屬區">
-            <option value="">未分區</option>
-            {ZONES.map(z => (
-              <option key={z} value={z}>{z} 區</option>
-            ))}
-          </select>
           <select className={input} value={r.status} onChange={e => set(r.id, 'status', e.target.value)} aria-label="狀態">
             <option value="launched">已啟動</option>
             <option value="preparing">籌備中</option>
@@ -213,12 +206,6 @@ export default function RegionStats() {
   // 小計（用畫面上的數字，邊改邊看）
   const liveRows = chapters.map(ch => ({ ...ch, ...current(ch.id) }))
   const prevRows = chapters.map(ch => ({ ...ch, ...previous[ch.id] }))
-  const groups = [...ZONES.map(z => ({ key: z, title: `${z} 區小計` })), { key: null, title: '未分區小計' }]
-    .map(g => ({
-      ...g,
-      chapters: chapters.filter(ch => (ch.zone || null) === g.key),
-    }))
-    .filter(g => g.key !== null || g.chapters.length > 0)
 
   // 趨勢：有紀錄的每一天的全區總計（各分會沿用最近一次）
   const history = useMemo(() => {
@@ -294,11 +281,8 @@ export default function RegionStats() {
         <>
           {/* 各分會 */}
           <div className="space-y-5">
-            {groups.map(g => (
-              <section key={g.key ?? 'none'}>
-                <h2 className="mb-2 text-sm font-bold text-gray-600">{g.key ? `${g.key} 區` : '未分區（到「分會設定」指定 A／B／C 區）'}</h2>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {g.chapters.map(ch => {
+            <div className="grid gap-3 md:grid-cols-2">
+                  {chapters.map(ch => {
                     const d = current(ch.id)
                     const eff = effective[ch.id]
                     const carried = eff.from && eff.from !== date
@@ -314,11 +298,8 @@ export default function RegionStats() {
                         </div>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {FIELDS.map(f => (
-                            <div key={f.key}>
-                              <label className="block text-xs text-gray-500">
-                                {f.label}
-                                <Delta now={Number(d[f.key]) || 0} before={previous[ch.id][f.key]} />
-                              </label>
+                            <div key={f.key} className="min-w-0">
+                              <label className="block truncate whitespace-nowrap text-xs text-gray-500">{f.label}</label>
                               <div className="mt-1 flex items-center">
                                 <button type="button" onClick={() => step(ch.id, f.key, -1)} className="h-9 w-8 rounded-l-lg border border-gray-300 bg-gray-50 text-gray-600" aria-label={`${ch.name}${f.label}減一`}>−</button>
                                 <input
@@ -332,6 +313,10 @@ export default function RegionStats() {
                                 />
                                 <button type="button" onClick={() => step(ch.id, f.key, 1)} className="h-9 w-8 rounded-r-lg border border-gray-300 bg-gray-50 text-gray-600" aria-label={`${ch.name}${f.label}加一`}>+</button>
                               </div>
+                              {/* 和前一天比：固定一行高度，四欄才會對齊 */}
+                              <div className="mt-0.5 h-4 text-center leading-4">
+                                <Delta now={Number(d[f.key]) || 0} before={previous[ch.id][f.key]} />
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -344,26 +329,12 @@ export default function RegionStats() {
                       </div>
                     )
                   })}
-                </div>
-              </section>
-            ))}
+            </div>
           </div>
 
           {/* 加總 */}
           <h2 className="mb-2 mt-6 text-sm font-bold text-gray-600">加總（箭頭是和前一天相比）</h2>
-          <div className="grid gap-3 md:grid-cols-2">
-            {groups.map(g => (
-              <TotalCard
-                key={g.key ?? 'none'}
-                title={g.title}
-                totals={sum(liveRows.filter(r => (r.zone || null) === g.key))}
-                prev={sum(prevRows.filter(r => (r.zone || null) === g.key))}
-              />
-            ))}
-            <div className="md:col-span-2">
-              <TotalCard title={`全區總計（${chapters.length} 個分會）`} totals={sum(liveRows)} prev={sum(prevRows)} strong />
-            </div>
-          </div>
+          <TotalCard title={`全區總計（${chapters.length} 個分會）`} totals={sum(liveRows)} prev={sum(prevRows)} strong />
 
           {/* 儲存列 */}
           <div className="sticky bottom-0 mt-4 -mx-4 flex items-center gap-3 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur">
@@ -385,9 +356,9 @@ function Shell({ children }) {
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <div>
             <div className="text-lg font-bold tracking-wide">分會人數・每日填寫</div>
-            <div className="text-xs text-slate-300">A・B・C 區｜已入會・確定入會・準備加入・三個月內可能流失</div>
+            <div className="text-xs text-slate-300">已入會・確定入會・準備加入・三個月內可能流失</div>
           </div>
-          <Link to="/region" className="ml-auto rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/20">← 回 Dashboard</Link>
+          <Link to="/region" className="ml-auto shrink-0 whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/20">← Dashboard</Link>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-5">{children}</main>

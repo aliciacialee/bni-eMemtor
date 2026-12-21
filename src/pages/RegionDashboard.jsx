@@ -158,7 +158,7 @@ export default function RegionDashboard() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-4">
           <div>
             <div className="text-xl font-bold tracking-wide">區域分會 Dashboard</div>
-            <div className="text-xs text-slate-300">A・B・C 區｜已啟動 {launched} 個・籌備中 {preparing} 個</div>
+            <div className="text-xs text-slate-300">已啟動 {launched} 個・籌備中 {preparing} 個</div>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <input
@@ -222,7 +222,6 @@ export default function RegionDashboard() {
                   <thead className="bg-gray-50 text-xs text-gray-500">
                     <tr>
                       <th className="sticky left-0 bg-gray-50 px-4 py-2 text-left">分會</th>
-                      <th className="px-2 py-2 text-left">區</th>
                       <th className="px-2 py-2 text-left">狀態</th>
                       {FIELDS.map(f => (
                         <th key={f.key} className="px-2 py-2 text-right">{f.short}<div className="font-normal text-gray-400">{f.en}</div></th>
@@ -239,7 +238,6 @@ export default function RegionDashboard() {
                       return (
                         <tr key={ch.id} className="border-t border-gray-100">
                           <td className="sticky left-0 whitespace-nowrap bg-white px-4 py-2.5 font-semibold text-gray-800"><ChapterName ch={ch} /></td>
-                          <td className="px-2 py-2.5 text-gray-600">{ch.zone || '—'}</td>
                           <td className="px-2 py-2.5">
                             <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${tag.cls}`}>{tag.text}</span>
                           </td>
@@ -261,7 +259,7 @@ export default function RegionDashboard() {
                   <tfoot className="border-t-2 border-gray-300 bg-gray-50 font-bold">
                     <tr>
                       <td className="sticky left-0 bg-gray-50 px-4 py-2.5">全區合計</td>
-                      <td colSpan={2} className="px-2 py-2.5 text-xs font-normal text-gray-500">{chapters.length} 個分會</td>
+                      <td className="px-2 py-2.5 text-xs font-normal text-gray-500">{chapters.length} 個分會</td>
                       {FIELDS.map(f => (
                         <td key={f.key} className={`px-2 py-2.5 text-right tabular-nums ${f.color}`}>{region[f.key]}</td>
                       ))}
