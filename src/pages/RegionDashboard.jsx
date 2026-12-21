@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { FIELDS, ZONES, EMPTY, today, addDays, daysBetween, shortDate, sum, latestOnOrBefore, launchLabel } from '../lib/region'
+import { FIELDS, EMPTY, today, addDays, daysBetween, shortDate, sum, latestOnOrBefore, launchLabel } from '../lib/region'
 
 // 區域分會 Dashboard（/region）：給總部看各分會與全區的狀態
 // 數字由各分會在 /region/input 每日填寫；沒填的日子沿用最近一次
@@ -24,11 +24,19 @@ function Change({ value, suffix = '' }) {
 
 // ---------- 趨勢圖（全區） ----------
 function TrendChart({ series }) {
-  const W = 640
-  const H = 200
+  // 依容器實際寬度畫圖，字級在手機和電腦上都維持原尺寸
+  const box = useRef(null)
+  const [W, setW] = useState(640)
+  useEffect(() => {
+    if (!box.current) return
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))))
+    ro.observe(box.current)
+    return () => ro.disconnect()
+  }, [])
+  const H = 220
   const P = { l: 36, r: 12, t: 12, b: 26 }
   if (series.length < 2) {
-    return <p className="py-10 text-center text-sm text-gray-500">累積兩天以上的紀錄後，這裡會顯示人數變化。</p>
+    return <p ref={box} className="py-10 text-center text-sm text-gray-500">累積兩天以上的紀錄後，這裡會顯示人數變化。</p>
   }
   const lines = [
     { key: 'joined', label: '已入會', color: '#047857', get: t => t.joined },
@@ -44,11 +52,11 @@ function TrendChart({ series }) {
   const x = i => P.l + (i * (W - P.l - P.r)) / (series.length - 1)
   const y = v => P.t + ((hi - v) * (H - P.t - P.b)) / (hi - lo)
   const ticks = [lo, Math.round((lo + hi) / 2), hi]
-  const labelEvery = Math.ceil(series.length / 6)
+  const labelEvery = Math.ceil(series.length / Math.max(3, Math.floor(W / 90)))
   const last = series[series.length - 1].totals
 
   return (
-    <div>
+    <div ref={box}>
       <div className="mb-2 flex flex-wrap gap-4 text-xs text-gray-600">
         {lines.map(l => (
           <span key={l.key} className="flex items-center gap-1.5">
@@ -57,7 +65,7 @@ function TrendChart({ series }) {
           </span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="全區人數趨勢">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label="全區人數趨勢">
         {ticks.map(t => (
           <g key={t}>
             <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#e5e7eb" />
@@ -144,10 +152,6 @@ export default function RegionDashboard() {
   const stale = rows.filter(r => r.staleDays === null || r.staleDays >= STALE_DAYS)
   const atRiskChapters = rows.filter(r => r.now.at_risk > 0)
 
-  const zoneGroups = [...ZONES, null]
-    .map(z => ({ zone: z, rows: rows.filter(r => (r.ch.zone || null) === z) }))
-    .filter(g => g.zone !== null || g.rows.length > 0)
-
   const sortedRows = [...rows].sort((a, b) => {
     const za = a.ch.zone || 'Z'
     const zb = b.ch.zone || 'Z'
@@ -226,38 +230,11 @@ export default function RegionDashboard() {
               </section>
             )}
 
-            {/* 趨勢 + 各區 */}
-            <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-              <section className="rounded-xl bg-white p-4 shadow-sm">
-                <h2 className="mb-2 text-base font-bold text-gray-800">全區人數變化（近 30 天）</h2>
-                <TrendChart series={series} />
-              </section>
-
-              <section className="space-y-3">
-                {zoneGroups.map(g => {
-                  const t = sum(g.rows.map(r => r.now))
-                  const w = sum(g.rows.map(r => r.week))
-                  return (
-                    <div key={g.zone ?? 'none'} className="rounded-xl bg-white p-4 shadow-sm">
-                      <div className="mb-2 flex items-baseline gap-2">
-                        <span className="font-bold text-gray-800">{g.zone ? `${g.zone} 區` : '未分區'}</span>
-                        <span className="text-xs text-gray-500">{g.rows.length} 個分會</span>
-                        <span className="ml-auto text-xs text-gray-500">預估 {forecast(t)} 人</span>
-                      </div>
-                      <div className="grid grid-cols-4 gap-2">
-                        {FIELDS.map(f => (
-                          <div key={f.key}>
-                            <div className="text-xs text-gray-500">{f.short}</div>
-                            <div className={`text-xl font-bold tabular-nums ${f.color}`}>{t[f.key]}</div>
-                            {f.key === 'joined' && <Change value={t.joined - w.joined} suffix=" 7 天" />}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </section>
-            </div>
+            {/* 趨勢 */}
+            <section className="rounded-xl bg-white p-4 shadow-sm">
+              <h2 className="mb-2 text-base font-bold text-gray-800">全區人數變化（近 30 天）</h2>
+              <TrendChart series={series} />
+            </section>
 
             {/* 各分會 */}
             <section className="rounded-xl bg-white shadow-sm">
