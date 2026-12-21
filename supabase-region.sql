@@ -35,14 +35,13 @@ create index if not exists idx_region_counts_date on region_chapter_counts(repor
 alter table region_chapters       disable row level security;
 alter table region_chapter_counts disable row level security;
 
--- 初始分會（2026-12-20）；所屬區先空著，到頁面「分會設定」填
+-- 初始分會（2026-12-21 更新）；所屬區先空著，到頁面「分會設定」填
 insert into region_chapters (name, status, launch_date, sort_order) values
   ('新太洋', 'launched',  null,         1),
-  ('新中心', 'launched',  null,         2),
+  ('新同心', 'launched',  null,         2),
   ('新生活', 'launched',  null,         3),
-  ('新遠想', 'launched',  null,         4),
-  ('新兩',   'launched',  null,         5),
-  ('新勢力', 'launched',  null,         6),
+  ('新元享', 'launched',  null,         4),
+  ('新能量', 'launched',  null,         5),
   ('新幸福', 'preparing', null,         7),
   ('新領袖', 'preparing', '2026-12-21', 8),
   ('新天地', 'preparing', '2027-01-26', 9)
