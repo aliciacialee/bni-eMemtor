@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { survey, allQuestions } from '../surveys/xintiandi1216'
 
 function avg(nums) {
   if (!nums.length) return null
@@ -22,7 +21,8 @@ function Bar({ label, count, total }) {
   )
 }
 
-export default function SurveyResults() {
+export default function SurveyResults({ survey }) {
+  const allQuestions = survey.sections.flatMap((s) => s.questions)
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -45,7 +45,7 @@ export default function SurveyResults() {
         )
         setLoading(false)
       })
-  }, [])
+  }, [survey.eventName, survey.eventDate])
 
   const total = rows.length
 
@@ -118,8 +118,11 @@ export default function SurveyResults() {
                         .filter((r) => r.answers?.[q.id])
                         .map((r, i) => (
                           <li key={i} className="rounded-lg bg-slate-50 p-3">
-                            <span className="mr-2 font-semibold text-[#8A6A2E]">{r.respondent}</span>
-                            {r.answers[q.id]}
+                            <span className="mr-2 font-semibold text-[#8A6A2E]">
+                              {r.respondent}
+                              {r.answers.industry && `（${r.answers.industry}）`}
+                            </span>
+                            <span className="whitespace-pre-line">{r.answers[q.id]}</span>
                           </li>
                         ))}
                       {!vals.length && <li className="text-slate-400">尚無回覆</li>}

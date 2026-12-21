@@ -1,0 +1,116 @@
+// 新天地 2026/12/23 線上交流回饋＋30 秒自我介紹文案
+
+const INDUSTRIES = {
+  Anna: '退休金與保險傳承規劃',
+  韋鴒: '生命禮儀',
+  芷菱: '產物保險',
+  Robin: 'AI 課程推廣',
+  沛亞: '牙科諮詢',
+  David: '私廚會所',
+}
+const DNA = ['俞萱（DnA）', '政儒（DnA）']
+
+const isMember = (_answers, respondent) => Boolean(INDUSTRIES[respondent])
+
+export const survey = {
+  eventName: '新天地 12/23 線上交流',
+  eventDate: '2026-12-23',
+  chapter: 'BNI NEXUS 新天地',
+  title: '12/23 線上交流回饋＋自我介紹文案',
+  intro:
+    '謝謝你參加 12/23 的線上交流！請在 12/25（五）前填完。會員請一併寫下 30 秒自我介紹的草稿，DnA 會依你寫的內容，約你一起討論怎麼精煉。',
+  respondentOptions: [...Object.keys(INDUSTRIES), ...DNA],
+  industries: INDUSTRIES,
+  sections: [
+    {
+      title: '整體感受',
+      questions: [
+        { id: 'overall', type: 'rating', label: '整體來說，你對這次線上交流的滿意度？', required: true },
+      ],
+    },
+    {
+      title: '本週環節',
+      questions: [
+        {
+          id: 'case_share',
+          type: 'rating',
+          label: '何雅蘭、簡建中的合作案例分享，你的滿意度？',
+          required: true,
+        },
+        { id: 'teammate', type: 'rating', label: '「找隊友時間」，你的滿意度？', required: true },
+      ],
+    },
+    {
+      title: '邀約行動',
+      questions: [
+        {
+          id: 'invite_target',
+          type: 'text',
+          label: '這週我要邀誰？',
+          placeholder: '例如：做物理治療的朋友 王小明',
+          rows: 2,
+          required: true,
+        },
+        {
+          id: 'invite_help',
+          type: 'multi',
+          label: '邀約時，你需要哪些協助？（可複選）',
+          options: ['開口的話術', '怎麼介紹 BNI', '有人陪我去喝咖啡', '目前不需要協助', '其他'],
+          required: true,
+        },
+        {
+          id: 'invite_help_other',
+          type: 'text',
+          label: '你選了「其他」，需要什麼協助？',
+          rows: 2,
+          required: false,
+          showIf: (answers) => (answers.invite_help || []).includes('其他'),
+        },
+      ],
+    },
+    {
+      title: '30 秒自我介紹文案',
+      showIf: isMember,
+      showIndustry: true,
+      questions: [
+        {
+          id: 'intro_value',
+          type: 'text',
+          label: '你的產品或服務，能幫客戶帶來什麼價值？',
+          placeholder: '例如：幫家族企業規劃傳承，讓財富順利交棒。',
+          rows: 3,
+          required: true,
+        },
+        {
+          id: 'intro_usp',
+          type: 'text',
+          label: '你的獨特之處：同行那麼多，客戶為什麼選你？',
+          placeholder: '例如：20 年經驗、專做某一類客戶、別人沒有的服務流程',
+          rows: 3,
+          required: true,
+        },
+        {
+          id: 'intro_referral',
+          type: 'text',
+          label: '你想要的引薦：越具體越好，寫出行業、職稱或一個情境',
+          placeholder: '例如：正在辦公司家庭日的企業人資主管',
+          rows: 3,
+          required: true,
+        },
+      ],
+    },
+    {
+      title: '其他',
+      questions: [
+        {
+          id: 'suggestion',
+          type: 'text',
+          label: '其他建議（選填）',
+          placeholder: '想到什麼都可以寫',
+          rows: 3,
+          required: false,
+        },
+      ],
+    },
+  ],
+}
