@@ -21,6 +21,11 @@ export const survey = {
     '謝謝你參加 12/23 的線上交流！請在 12/25（五）前填完。會員請一併寫下 30 秒自我介紹的草稿，DnA 會依你寫的內容，約你一起討論怎麼精煉。',
   respondentOptions: [...Object.keys(INDUSTRIES), ...DNA],
   industries: INDUSTRIES,
+  // 送出成功後的提醒（只給會員看）
+  doneNote: (respondent) =>
+    INDUSTRIES[respondent]
+      ? '請主動找 DnA（俞萱、政儒）約時間，一起把你的 30 秒自我介紹精煉到最好。\n12/29（二）早上 6:30 早起練習會，就用這份自我介紹上場！'
+      : null,
   sections: [
     {
       title: '整體感受',

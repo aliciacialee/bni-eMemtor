@@ -141,8 +141,16 @@ export default function Survey({ survey }) {
         {header}
         <main className="mx-auto max-w-xl px-5 py-12 text-center">
           <p className="text-4xl text-[#C9A45C]" aria-hidden="true">✓</p>
-          <h2 className="mt-3 text-xl font-bold text-[#0F1B2D]">已收到，謝謝你！</h2>
+          <h2 className="mt-3 text-xl font-bold text-[#0F1B2D]">送出成功，謝謝你！</h2>
           <p className="mt-2 text-sm text-slate-600">你的回饋會用在下一次活動的安排。</p>
+          {survey.doneNote?.(respondent) && (
+            <div className="mt-6 rounded-xl border-2 border-[#C9A45C] bg-white p-5 text-left">
+              <p className="text-xs font-bold tracking-[0.25em] text-[#8A6A2E]">下一步</p>
+              <p className="mt-2 whitespace-pre-line leading-relaxed text-[#0F1B2D]">
+                {survey.doneNote(respondent)}
+              </p>
+            </div>
+          )}
         </main>
       </div>
     )
