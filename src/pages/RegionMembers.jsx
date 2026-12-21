@@ -41,7 +41,10 @@ export default function RegionMembers() {
 
   const now = today()
   const cutoff = addMonths(now, 3)
+  const urgentCutoff = addMonths(now, 1)
   const isExpiring = m => m.expiry_date && m.expiry_date < cutoff
+  // 一個月內到期：顏色更深一階
+  const isUrgent = m => m.expiry_date && m.expiry_date < urgentCutoff
   const chapterById = useMemo(() => Object.fromEntries(chapters.map(c => [c.id, c])), [chapters])
   const reportDate = members.reduce((a, m) => (m.report_date && m.report_date > a ? m.report_date : a), '')
 
@@ -62,6 +65,7 @@ export default function RegionMembers() {
 
   const scope = members.filter(m => chapterId === 'all' || m.chapter_id === chapterId)
   const expiringCount = scope.filter(isExpiring).length
+  const urgentCount = scope.filter(isUrgent).length
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -100,6 +104,7 @@ export default function RegionMembers() {
                 <div className={`text-sm ${onlyExpiring ? 'text-white' : 'text-amber-800'}`}>三個月內到期</div>
                 <div className={`text-xs ${onlyExpiring ? 'text-amber-100' : 'text-amber-600'}`}>Expiring by {fmt(cutoff).slice(5)}</div>
                 <div className={`mt-1 text-3xl font-bold tabular-nums ${onlyExpiring ? 'text-white' : 'text-amber-700'}`}>{expiringCount}</div>
+                <div className={`mt-1 text-xs ${onlyExpiring ? 'text-amber-100' : 'text-orange-700'}`}>其中一個月內 {urgentCount} 人</div>
                 <div className={`mt-1 text-xs ${onlyExpiring ? 'text-amber-100' : 'text-amber-700'}`}>{onlyExpiring ? '點一下看全部' : '點一下只看這些人'}</div>
               </button>
             </div>
@@ -149,16 +154,18 @@ export default function RegionMembers() {
                     )}
                     {shown.map(m => {
                       const exp = isExpiring(m)
+                      const urgent = isUrgent(m)
+                      const rowBg = urgent ? 'bg-orange-100' : exp ? 'bg-amber-50' : ''
                       const days = m.expiry_date ? daysBetween(now, m.expiry_date) : null
                       const ch = chapterById[m.chapter_id]
                       const notStarted = m.current_start_date && m.current_start_date > now
                       return (
-                        <tr key={m.id} className={`border-t border-gray-100 ${exp ? 'bg-amber-50' : ''}`}>
-                          <td className={`sticky left-0 whitespace-nowrap px-4 py-2.5 font-semibold text-gray-800 ${exp ? 'bg-amber-50' : 'bg-white'}`}>
-                            {exp && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-amber-500 align-middle" />}
+                        <tr key={m.id} className={`border-t border-gray-100 ${rowBg}`}>
+                          <td className={`sticky left-0 whitespace-nowrap px-4 py-2.5 font-semibold text-gray-800 ${rowBg || 'bg-white'}`}>
+                            {exp && <span className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${urgent ? 'bg-orange-600' : 'bg-amber-500'}`} />}
                             {m.surname}{m.given_name}
                           </td>
-                          <td className={`whitespace-nowrap px-2 py-2.5 tabular-nums ${exp ? 'font-bold text-amber-800' : 'text-gray-600'}`}>
+                          <td className={`whitespace-nowrap px-2 py-2.5 tabular-nums ${urgent ? 'font-bold text-orange-800' : exp ? 'font-bold text-amber-800' : 'text-gray-600'}`}>
                             {fmt(m.expiry_date)}
                             {exp && days !== null && <span className="ml-1.5 text-xs font-semibold">（{days} 天後）</span>}
                           </td>
@@ -182,10 +189,11 @@ export default function RegionMembers() {
                 </table>
               </div>
             </section>
-            <p className="text-xs text-gray-500">
-              <span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500 align-middle" />
-              底色標示的會員在 {fmt(cutoff)} 前到期。入會日是第一次加入 BNI 的日期；本期開始是目前這段會籍的起算日。
-            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+              <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-orange-100 align-middle ring-1 ring-orange-200" />一個月內到期（{fmt(urgentCutoff)} 前）</span>
+              <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-amber-50 align-middle ring-1 ring-amber-200" />三個月內到期（{fmt(cutoff)} 前）</span>
+              <span>入會日是第一次加入 BNI 的日期；本期開始是目前這段會籍的起算日。</span>
+            </div>
           </>
         )}
       </main>
