@@ -11,6 +11,7 @@ import Survey from './pages/Survey'
 import SurveyResults from './pages/SurveyResults'
 import RegionStats from './pages/RegionStats'
 import RegionDashboard from './pages/RegionDashboard'
+import RegionMembers from './pages/RegionMembers'
 
 const NAV = [
   { to: '/', label: '會員管理' },
@@ -62,6 +63,7 @@ export default function App() {
         {/* 區域統計（A、B、C 區共用），也不帶新太洋的導覽列：總部看 Dashboard，各分會到 input 填數字 */}
         <Route path="/region" element={<RegionDashboard />} />
         <Route path="/region/input" element={<RegionStats />} />
+        <Route path="/region/members" element={<RegionMembers />} />
         <Route
           path="*"
           element={

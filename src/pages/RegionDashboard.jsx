@@ -169,7 +169,10 @@ export default function RegionDashboard() {
               className="rounded-lg border border-slate-600 bg-slate-700 px-2 py-1.5 text-sm text-white"
               aria-label="資料日期"
             />
-            <Link to="/region/input" className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-100">
+            <Link to="/region/members" className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20">
+              會員名單
+            </Link>
+            <Link to="/region/input" className="whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-100">
               填寫數字
             </Link>
           </div>
