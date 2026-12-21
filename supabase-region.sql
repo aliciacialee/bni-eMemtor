@@ -48,3 +48,24 @@ insert into region_chapters (name, name_en, status, launch_date, sort_order) val
   ('新能量', null,        'launched',  null,         8),
   ('新勢力', null,        'launched',  null,         9)
 on conflict (name) do nothing;
+
+-- 區域會員名單：由 BNI「會員資格會期報告」與「會員資格到期報告」合併匯入
+-- 同一分會同名者視為同一人，重新匯入時以最新報告覆蓋
+create table if not exists region_members (
+  id uuid primary key default gen_random_uuid(),
+  chapter_id uuid not null references region_chapters(id) on delete cascade,
+  surname text not null,                -- 姓
+  given_name text not null,             -- 名
+  first_start_date date,                -- 累計開始日期（第一次入會）
+  current_start_date date,              -- 最近開始日期（本期）
+  total_tenure_months integer,          -- 累計會齡（月）
+  current_tenure_months integer,        -- 本期會齡（月）
+  membership_status text,               -- 會員資格狀態：現任／待定續約
+  expiry_date date,                     -- 到期日
+  auto_renewal boolean,                 -- 自動續約
+  report_date date,                     -- 報告日期
+  updated_at timestamptz default now(),
+  unique (chapter_id, surname, given_name)
+);
+create index if not exists idx_region_members_expiry on region_members(expiry_date);
+alter table region_members disable row level security;
