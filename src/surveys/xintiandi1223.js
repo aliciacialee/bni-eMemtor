@@ -7,6 +7,7 @@ const INDUSTRIES = {
   Robin: 'AI 課程推廣',
   沛亞: '牙科諮詢',
   David: '私廚會所',
+  Sylvie: '甜點外燴',
 }
 const DNA = ['Alicia（DnA）', '俞萱（DnA）', '政儒（DnA）']
 
