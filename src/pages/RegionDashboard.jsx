@@ -160,7 +160,7 @@ export default function RegionDashboard() {
             <div className="text-xl font-bold tracking-wide">區域分會 Dashboard</div>
             <div className="text-xs text-slate-300">已啟動 {launched} 個・籌備中 {preparing} 個</div>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <input
               type="date"
               value={date}
@@ -169,6 +169,9 @@ export default function RegionDashboard() {
               className="rounded-lg border border-slate-600 bg-slate-700 px-2 py-1.5 text-sm text-white"
               aria-label="資料日期"
             />
+            <Link to="/region/calendar" className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20">
+              行事曆
+            </Link>
             <Link to="/region/members" className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20">
               會員名單
             </Link>

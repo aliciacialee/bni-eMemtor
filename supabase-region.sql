@@ -69,3 +69,20 @@ create table if not exists region_members (
 );
 create index if not exists idx_region_members_expiry on region_members(expiry_date);
 alter table region_members disable row level security;
+
+-- 區域行事曆：由「2026-2027 AVCA區域 行事曆」2027 分頁整理匯入
+-- 連續兩天的課（M1、M2）合併為一筆（start_date～end_date）；上午、下午場合併為同一筆的 time_text
+create table if not exists region_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  start_date date not null,
+  end_date date not null,
+  time_text text,                       -- 例：09:00-12:00、14:00-17:00
+  location text,
+  note text,
+  category text,                        -- 培訓／會議／工作坊／大型活動
+  source text default '2026-2027 AVCA區域 行事曆',
+  created_at timestamptz default now()
+);
+create index if not exists idx_region_events_start on region_events(start_date);
+alter table region_events disable row level security;

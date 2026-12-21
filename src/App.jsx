@@ -14,6 +14,7 @@ import { survey as survey1223 } from './surveys/xintiandi1223'
 import RegionStats from './pages/RegionStats'
 import RegionDashboard from './pages/RegionDashboard'
 import RegionMembers from './pages/RegionMembers'
+import RegionCalendar from './pages/RegionCalendar'
 
 const NAV = [
   { to: '/', label: '會員管理' },
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="/region" element={<RegionDashboard />} />
         <Route path="/region/input" element={<RegionStats />} />
         <Route path="/region/members" element={<RegionMembers />} />
+        <Route path="/region/calendar" element={<RegionCalendar />} />
         <Route
           path="*"
           element={
