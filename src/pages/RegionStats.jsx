@@ -323,7 +323,7 @@ export default function RegionStats() {
                         <input
                           value={d.note || ''}
                           onChange={e => setVal(ch.id, 'note', e.target.value)}
-                          placeholder="備註（例：2 位確定入會待繳費）"
+                          placeholder="備註（例：2 位待繳費）"
                           className="mt-2 w-full rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-300"
                         />
                       </div>
@@ -356,7 +356,7 @@ function Shell({ children }) {
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <div>
             <div className="text-lg font-bold tracking-wide">分會人數・每日填寫</div>
-            <div className="text-xs text-slate-300">已入會・確定入會・準備加入・三個月內可能流失</div>
+            <div className="text-xs text-slate-300">已入會・籌備會・準備加入・三個月內可能流失</div>
           </div>
           <Link to="/region" className="ml-auto shrink-0 whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/20">← Dashboard</Link>
         </div>

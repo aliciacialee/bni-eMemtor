@@ -9,7 +9,7 @@ import { FIELDS, EMPTY, today, addDays, daysBetween, shortDate, sum, latestOnOrB
 const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 const STALE_DAYS = 2 // 超過幾天沒更新就標示
 
-// 預估三個月後人數 = 已入會 + 確定入會 − 可能流失
+// 預估三個月後人數 = 已入會 + 籌備會 − 可能流失
 const forecast = t => t.joined + t.confirmed - t.at_risk
 
 function Change({ value, suffix = '' }) {
@@ -40,7 +40,7 @@ function TrendChart({ series }) {
   }
   const lines = [
     { key: 'joined', label: '已入會 Members', color: '#047857', get: t => t.joined },
-    { key: 'withConfirmed', label: '已入會＋確定入會 Members + Confirmed', color: '#0369a1', get: t => t.joined + t.confirmed, dash: '5 4' },
+    { key: 'withConfirmed', label: '已入會＋籌備會 Members + Launch', color: '#0369a1', get: t => t.joined + t.confirmed, dash: '5 4' },
   ]
   const values = series.flatMap(s => lines.map(l => l.get(s.totals)))
   let lo = Math.min(...values)
@@ -206,7 +206,7 @@ export default function RegionDashboard() {
                   <div className="text-sm text-slate-300">預估三個月後人數</div>
                   <div className="text-xs text-slate-400">3-Month Forecast</div>
                   <div className="mt-1 text-3xl font-bold tabular-nums">{forecast(region)}</div>
-                  <div className="mt-1 text-xs text-slate-300">已入會＋確定入會－可能流失</div>
+                  <div className="mt-1 text-xs text-slate-300">已入會＋籌備會－可能流失</div>
                 </div>
               </div>
             </section>
