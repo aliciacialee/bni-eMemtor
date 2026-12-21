@@ -1,10 +1,10 @@
 // 區域統計共用：欄位定義與計算
 
 export const FIELDS = [
-  { key: 'joined', label: '已入會', short: '已入會', color: 'text-emerald-700' },
-  { key: 'confirmed', label: '確定入會', short: '確定', color: 'text-sky-700' },
-  { key: 'prospective', label: '準備加入', short: '準備', color: 'text-violet-700' },
-  { key: 'at_risk', label: '三個月內可能流失', short: '可能流失', color: 'text-red-700' },
+  { key: 'joined', label: '已入會', short: '已入會', en: 'Members', color: 'text-emerald-700' },
+  { key: 'confirmed', label: '確定入會', short: '確定', en: 'Confirmed', color: 'text-sky-700' },
+  { key: 'prospective', label: '準備加入', short: '準備', en: 'Prospects', color: 'text-violet-700' },
+  { key: 'at_risk', label: '三個月內可能流失', short: '可能流失', en: 'At Risk (3 mo)', color: 'text-red-700' },
 ]
 export const ZONES = ['A', 'B', 'C']
 export const EMPTY = { joined: 0, confirmed: 0, prospective: 0, at_risk: 0 }
@@ -68,3 +68,13 @@ export function Delta({ now, before }) {
 }
 
 // ---------- 小計卡 ----------
+
+// 分會名稱：中文＋英文（英文可空白）
+export function ChapterName({ ch, className = '' }) {
+  return (
+    <span className={className}>
+      {ch.name}
+      {ch.name_en && <span className="ml-1.5 text-xs font-normal text-gray-500">{ch.name_en}</span>}
+    </span>
+  )
+}

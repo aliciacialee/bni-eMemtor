@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { FIELDS, ZONES, EMPTY, today, addDays, shortDate, sum, latestOnOrBefore, launchLabel, Delta } from '../lib/region'
+import { FIELDS, ZONES, EMPTY, today, addDays, shortDate, sum, latestOnOrBefore, launchLabel, Delta, ChapterName } from '../lib/region'
 
 // 區域分會人數：每日填寫頁（/region/input）
 // 每天填一次：沒填的分會沿用最近一次的數字，存檔時一併寫成當天紀錄
@@ -44,6 +44,7 @@ function ChapterSettings({ chapters, onSaved }) {
         .from('region_chapters')
         .update({
           name: r.name.trim(),
+          name_en: (r.name_en || '').trim() || null,
           zone: r.zone || null,
           status: r.status,
           launch_date: r.launch_date || null,
@@ -81,8 +82,9 @@ function ChapterSettings({ chapters, onSaved }) {
   return (
     <div className="space-y-3">
       {rows.map(r => (
-        <div key={r.id} className="grid grid-cols-2 gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:grid-cols-[1.2fr_0.8fr_1fr_1.2fr_auto] sm:items-center">
+        <div key={r.id} className="grid grid-cols-2 gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:grid-cols-[1fr_1fr_0.8fr_1fr_1.2fr_auto] sm:items-center">
           <input className={input} value={r.name} onChange={e => set(r.id, 'name', e.target.value)} aria-label="分會名稱" />
+          <input className={input} value={r.name_en || ''} onChange={e => set(r.id, 'name_en', e.target.value)} placeholder="英文名" aria-label="英文名" />
           <select className={input} value={r.zone || ''} onChange={e => set(r.id, 'zone', e.target.value)} aria-label="所屬區">
             <option value="">未分區</option>
             {ZONES.map(z => (
@@ -304,7 +306,7 @@ export default function RegionStats() {
                     return (
                       <div key={ch.id} className="rounded-xl border border-gray-200 bg-white p-3">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-gray-800">{ch.name}</span>
+                          <ChapterName ch={ch} className="font-bold text-gray-800" />
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tag.cls}`}>{tag.text}</span>
                           <span className="ml-auto text-xs text-gray-400">
                             {!eff.from ? '尚無紀錄' : carried ? `沿用 ${shortDate(eff.from)}` : '今天已填'}

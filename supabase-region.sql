@@ -7,6 +7,7 @@
 create table if not exists region_chapters (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,                    -- 分會名稱
+  name_en text,                                 -- 英文名（可空白）
   zone text check (zone in ('A', 'B', 'C')),    -- 所屬區；null = 尚未分區
   status text not null default 'launched'
     check (status in ('launched', 'preparing')),-- 已啟動 / 籌備中
@@ -36,13 +37,13 @@ alter table region_chapters       disable row level security;
 alter table region_chapter_counts disable row level security;
 
 -- 初始分會（2026-12-21 更新）；所屬區先空著，到頁面「分會設定」填
-insert into region_chapters (name, status, launch_date, sort_order) values
-  ('新太洋', 'launched',  null,         1),
-  ('新同心', 'launched',  null,         2),
-  ('新生活', 'launched',  null,         3),
-  ('新元享', 'launched',  null,         4),
-  ('新能量', 'launched',  null,         5),
-  ('新幸福', 'preparing', null,         7),
-  ('新領袖', 'preparing', '2026-12-21', 8),
-  ('新天地', 'preparing', '2027-01-26', 9)
+insert into region_chapters (name, name_en, status, launch_date, sort_order) values
+  ('新天地', 'Nexus',     'preparing', '2027-01-26', 1),
+  ('新領袖', 'Leaders',   'preparing', '2026-12-21', 2),
+  ('新幸福', 'Happiness', 'preparing', null,         3),
+  ('新太洋', null,        'launched',  null,         4),
+  ('新同心', null,        'launched',  null,         5),
+  ('新生活', null,        'launched',  null,         6),
+  ('新元享', null,        'launched',  null,         7),
+  ('新能量', null,        'launched',  null,         8)
 on conflict (name) do nothing;

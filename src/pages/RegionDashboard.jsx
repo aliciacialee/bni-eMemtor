@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { FIELDS, EMPTY, today, addDays, daysBetween, shortDate, sum, latestOnOrBefore, launchLabel } from '../lib/region'
+import { FIELDS, EMPTY, today, addDays, daysBetween, shortDate, sum, latestOnOrBefore, launchLabel, ChapterName } from '../lib/region'
 
 // 區域分會 Dashboard（/region）：給總部看各分會與全區的狀態
 // 數字由各分會在 /region/input 每日填寫；沒填的日子沿用最近一次
@@ -39,8 +39,8 @@ function TrendChart({ series }) {
     return <p ref={box} className="py-10 text-center text-sm text-gray-500">累積兩天以上的紀錄後，這裡會顯示人數變化。</p>
   }
   const lines = [
-    { key: 'joined', label: '已入會', color: '#047857', get: t => t.joined },
-    { key: 'withConfirmed', label: '已入會＋確定入會', color: '#0369a1', get: t => t.joined + t.confirmed, dash: '5 4' },
+    { key: 'joined', label: '已入會 Members', color: '#047857', get: t => t.joined },
+    { key: 'withConfirmed', label: '已入會＋確定入會 Members + Confirmed', color: '#0369a1', get: t => t.joined + t.confirmed, dash: '5 4' },
   ]
   const values = series.flatMap(s => lines.map(l => l.get(s.totals)))
   let lo = Math.min(...values)
@@ -152,11 +152,7 @@ export default function RegionDashboard() {
   const stale = rows.filter(r => r.staleDays === null || r.staleDays >= STALE_DAYS)
   const atRiskChapters = rows.filter(r => r.now.at_risk > 0)
 
-  const sortedRows = [...rows].sort((a, b) => {
-    const za = a.ch.zone || 'Z'
-    const zb = b.ch.zone || 'Z'
-    return za === zb ? (a.ch.sort_order || 0) - (b.ch.sort_order || 0) : za.localeCompare(zb)
-  })
+  const sortedRows = [...rows].sort((a, b) => (a.ch.sort_order || 0) - (b.ch.sort_order || 0))
 
   const dayLabel = `${shortDate(date)}（${WEEK[new Date(date + 'T00:00:00').getDay()]}）`
 
@@ -200,6 +196,7 @@ export default function RegionDashboard() {
                 {FIELDS.map(f => (
                   <div key={f.key} className="rounded-xl bg-white p-4 shadow-sm">
                     <div className="text-sm text-gray-500">{f.label}</div>
+                    <div className="text-xs text-gray-400">{f.en}</div>
                     <div className={`mt-1 text-3xl font-bold tabular-nums ${f.color}`}>{region[f.key]}</div>
                     <div className="mt-1 flex gap-3">
                       <Change value={region[f.key] - regionYesterday[f.key]} suffix=" 較前一天" />
@@ -209,6 +206,7 @@ export default function RegionDashboard() {
                 ))}
                 <div className="col-span-2 rounded-xl bg-slate-800 p-4 text-white shadow-sm md:col-span-1">
                   <div className="text-sm text-slate-300">預估三個月後人數</div>
+                  <div className="text-xs text-slate-400">3-Month Forecast</div>
                   <div className="mt-1 text-3xl font-bold tabular-nums">{forecast(region)}</div>
                   <div className="mt-1 text-xs text-slate-300">已入會＋確定入會－可能流失</div>
                 </div>
@@ -247,9 +245,9 @@ export default function RegionDashboard() {
                       <th className="px-2 py-2 text-left">區</th>
                       <th className="px-2 py-2 text-left">狀態</th>
                       {FIELDS.map(f => (
-                        <th key={f.key} className="px-2 py-2 text-right">{f.short}</th>
+                        <th key={f.key} className="px-2 py-2 text-right">{f.short}<div className="font-normal text-gray-400">{f.en}</div></th>
                       ))}
-                      <th className="px-2 py-2 text-right">預估</th>
+                      <th className="px-2 py-2 text-right">預估<div className="font-normal text-gray-400">Forecast</div></th>
                       <th className="px-2 py-2 text-left">最後更新</th>
                       <th className="px-4 py-2 text-left">備註</th>
                     </tr>
@@ -260,7 +258,7 @@ export default function RegionDashboard() {
                       const isStale = staleDays === null || staleDays >= STALE_DAYS
                       return (
                         <tr key={ch.id} className="border-t border-gray-100">
-                          <td className="sticky left-0 bg-white px-4 py-2.5 font-semibold text-gray-800">{ch.name}</td>
+                          <td className="sticky left-0 whitespace-nowrap bg-white px-4 py-2.5 font-semibold text-gray-800"><ChapterName ch={ch} /></td>
                           <td className="px-2 py-2.5 text-gray-600">{ch.zone || '—'}</td>
                           <td className="px-2 py-2.5">
                             <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${tag.cls}`}>{tag.text}</span>
