@@ -31,6 +31,8 @@ const PHASES = [
     steps: [
       { key: 'mentor_invite', label: '邀請導師，並邀請導師入群' },
       { key: 'golden72', label: '進行黃金 72 小時' },
+      { key: 'chain_group', label: '產業鏈分組', select: 'chain' },
+      { key: 'admin_group', label: '行政小組分組', select: 'admin' },
     ],
   },
   {
@@ -44,10 +46,14 @@ const PHASES = [
   {
     name: '導師培訓',
     steps: [
-      { key: 'mentor_w12', label: '導師培訓 第 1–2 週' },
-      { key: 'mentor_w34', label: '導師培訓 第 3–4 週' },
-      { key: 'mentor_w56', label: '導師培訓 第 5–6 週' },
-      { key: 'mentor_w78', label: '導師培訓 第 7–8 週' },
+      { key: 'mentor_w1', label: '導師培訓 第 1 週' },
+      { key: 'mentor_w2', label: '導師培訓 第 2 週' },
+      { key: 'mentor_w3', label: '導師培訓 第 3 週' },
+      { key: 'mentor_w4', label: '導師培訓 第 4 週' },
+      { key: 'mentor_w5', label: '導師培訓 第 5 週' },
+      { key: 'mentor_w6', label: '導師培訓 第 6 週' },
+      { key: 'mentor_w7', label: '導師培訓 第 7 週' },
+      { key: 'mentor_w8', label: '導師培訓 第 8 週' },
     ],
   },
   {
@@ -61,18 +67,41 @@ const PHASES = [
     ],
   },
   {
+    name: '出村條件',
+    steps: [
+      { key: 'msp_basic', label: 'MSP 初階', training: '初階MSP', note: '勾選後自動填入行事曆上最近一場已結束的初階 MSP 日期' },
+      { key: 'msp_advanced', label: 'MSP 進階', training: '進階MSP', note: '勾選後自動填入行事曆上最近一場已結束的進階 MSP 日期' },
+      { key: 'ltna', label: 'LTnA', alt: 'newbie_meeting', note: '與新人見面會擇一參加' },
+      { key: 'newbie_meeting', label: '新人見面會', alt: 'ltna', optional: true, note: '與 LTnA 擇一參加' },
+      { key: 'guest_1', label: '來賓第一位' },
+      { key: 'guest_2', label: '來賓第二位' },
+    ],
+  },
+  {
     name: '出村',
-    steps: [{ key: 'graduation', label: '公告出村', note: '勾選後此人流程完成，會員管理同步標記已出村' }],
+    steps: [
+      { key: 'score_50', label: '分數 50 分以上' },
+      { key: 'graduation', label: '公告出村', note: '勾選後此人流程完成，會員管理同步標記已出村' },
+    ],
   },
 ]
+const ADMIN_GROUPS = [1, 2, 3, 4, 5]
 const ALL_STEPS = PHASES.flatMap((p, pi) => p.steps.map(s => ({ ...s, phase: p.name, phaseIndex: pi })))
-const TOTAL = ALL_STEPS.length
+// 擇一的兩項（LTnA／新人見面會）只算一步
+const COUNTED_STEPS = ALL_STEPS.filter(s => !s.optional)
+const TOTAL = COUNTED_STEPS.length
+
+// 這一步算完成：自己勾了，或擇一的另一項勾了
+function isDone(steps, step) {
+  return !!steps[step.key] || (!!step.alt && !!steps[step.alt])
+}
 const PHASE_COLORS = [
   'bg-sky-100 text-sky-700',
   'bg-violet-100 text-violet-700',
   'bg-red-100 text-red-700',
   'bg-amber-100 text-amber-700',
   'bg-teal-100 text-teal-700',
+  'bg-indigo-100 text-indigo-700',
   'bg-green-100 text-green-700',
 ]
 
@@ -98,8 +127,8 @@ function shortDate(d) {
 // 目前進度：第一個還沒完成的步驟
 function progressOf(o) {
   const steps = o.steps || {}
-  const done = ALL_STEPS.filter(s => steps[s.key]).length
-  const current = ALL_STEPS.find(s => !steps[s.key]) || null
+  const done = COUNTED_STEPS.filter(s => isDone(steps, s)).length
+  const current = COUNTED_STEPS.find(s => !isDone(steps, s)) || null
   const dates = Object.values(steps).filter(Boolean).sort()
   const lastDate = dates[dates.length - 1] || (o.created_at ? o.created_at.slice(0, 10) : today())
   return { done, current, lastDate }
@@ -114,6 +143,18 @@ async function setStep(id, key, value, extra = {}) {
   else delete steps[key]
   const { error: err } = await supabase.from('onboardings').update({ steps, ...extra }).eq('id', id)
   return err
+}
+
+// 行事曆（region_events）上最近一場已結束的培訓日期；沒有就用今天
+async function latestTrainingDate(title) {
+  const { data } = await supabase
+    .from('region_events')
+    .select('end_date')
+    .eq('title', title)
+    .lte('end_date', today())
+    .order('end_date', { ascending: false })
+    .limit(1)
+  return data?.[0]?.end_date || null
 }
 
 async function nextChainNumber(code) {
@@ -358,6 +399,19 @@ function CandidateCard({ o, expanded, onToggle, onEdit, onOath, onChanged }) {
   async function toggle(step) {
     const checked = !!steps[step.key]
 
+    // 產業鏈、行政小組：要先在旁邊選好才能勾
+    if (step.select === 'chain' && !checked && !o.chain_code) return window.alert('請先在旁邊的下拉選單選產業鏈')
+    if (step.select === 'admin' && !checked && !o.admin_group) return window.alert('請先在旁邊的下拉選單選行政小組')
+
+    // MSP：勾選時自動帶入行事曆上最近一場已結束的培訓日期
+    if (step.training && !checked) {
+      setBusy(step.key)
+      const d = (await latestTrainingDate(step.training)) || today()
+      await setStep(o.id, step.key, d)
+      setBusy(null)
+      return onChanged()
+    }
+
     if (step.key === 'oath' && !checked) return onOath(o)
     if (step.key === 'oath' && checked) {
       if (!window.confirm('取消勾選入會宣誓？\n已同步到會員管理的資料會保留，不會被刪除。')) return
@@ -368,7 +422,7 @@ function CandidateCard({ o, expanded, onToggle, onEdit, onOath, onChanged }) {
     }
 
     if (step.key === 'graduation' && !checked) {
-      const missing = ALL_STEPS.filter(s => s.key !== 'graduation' && !steps[s.key])
+      const missing = COUNTED_STEPS.filter(s => s.key !== 'graduation' && !isDone(steps, s))
       if (missing.length > 0 && !window.confirm(`還有 ${missing.length} 個步驟沒勾：\n${missing.map(s => '・' + s.label).join('\n')}\n\n仍要公告出村並結束流程嗎？`)) return
       setBusy(step.key)
       const d = today()
@@ -387,6 +441,20 @@ function CandidateCard({ o, expanded, onToggle, onEdit, onOath, onChanged }) {
 
     setBusy(step.key)
     await setStep(o.id, step.key, checked ? null : today())
+    setBusy(null)
+    onChanged()
+  }
+
+  // 下拉選單：選了就存到這個人身上，並把這一步打勾
+  async function choose(step, value) {
+    setBusy(step.key)
+    if (step.select === 'chain') {
+      await supabase.from('onboardings').update({ chain_code: value || null }).eq('id', o.id)
+      if (o.member_id && value) await supabase.from('members').update({ chain_code: value }).eq('id', o.member_id)
+    } else {
+      await supabase.from('onboardings').update({ admin_group: value ? Number(value) : null }).eq('id', o.id)
+    }
+    await setStep(o.id, step.key, value ? steps[step.key] || today() : null)
     setBusy(null)
     onChanged()
   }
@@ -413,6 +481,7 @@ function CandidateCard({ o, expanded, onToggle, onEdit, onOath, onChanged }) {
           <span className={`text-xs px-2 py-0.5 rounded-full ${o.chain_code ? 'bg-gray-100 text-gray-600' : 'bg-orange-50 text-orange-600'}`}>
             {o.chain_code ? `${o.chain_code} ${CHAIN_MAP[o.chain_code]}` : '產業鏈候補'}
           </span>
+          {o.admin_group && <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">行政 {o.admin_group} 組</span>}
           {o.mentor && <span className="text-xs text-gray-400">導師 {o.mentor}</span>}
           {o.member_id && <span className="text-xs text-green-600">✓ 已入會員管理</span>}
           <span className="ml-auto text-xs text-gray-400">{expanded ? '收合 ▲' : '展開 ▼'}</span>
@@ -449,22 +518,53 @@ function CandidateCard({ o, expanded, onToggle, onEdit, onOath, onChanged }) {
                 <ul className="space-y-1">
                   {phase.steps.map(step => {
                     const date = steps[step.key]
-                    const isCurrent = o.status === 'in_progress' && current?.key === step.key
+                    // 擇一：另一項已勾，這一項就劃掉、不能勾
+                    const skipped = !date && !!step.alt && !!steps[step.alt]
+                    const isCurrent = o.status === 'in_progress' && (current?.key === step.key || (current?.alt === step.key && !skipped))
                     return (
                       <li key={step.key} className={`flex items-start gap-2 rounded-lg px-2 py-1 ${isCurrent ? 'bg-red-50' : ''}`}>
                         <input
                           type="checkbox"
                           checked={!!date}
-                          disabled={busy === step.key || o.status === 'cancelled'}
+                          disabled={busy === step.key || o.status === 'cancelled' || skipped}
                           onChange={() => toggle(step)}
-                          className="mt-0.5 h-4 w-4 accent-red-700 cursor-pointer"
+                          className="mt-0.5 h-4 w-4 accent-red-700 cursor-pointer disabled:cursor-not-allowed"
                         />
                         <div className="flex-1 min-w-0">
-                          <div className={`text-sm ${date ? 'text-gray-400 line-through' : isCurrent ? 'text-red-800 font-medium' : 'text-gray-700'}`}>
+                          <div className={`text-sm ${date || skipped ? 'text-gray-400 line-through' : isCurrent ? 'text-red-800 font-medium' : 'text-gray-700'}`}>
                             {step.label}
                           </div>
-                          {step.note && !date && <div className="text-xs text-gray-400">{step.note}</div>}
+                          {skipped && <div className="text-xs text-gray-400">已參加{ALL_STEPS.find(s => s.key === step.alt)?.label}，這項免</div>}
+                          {step.note && !date && !skipped && <div className="text-xs text-gray-400">{step.note}</div>}
                         </div>
+                        {step.select === 'chain' && (
+                          <select
+                            value={o.chain_code || ''}
+                            disabled={busy === step.key || o.status === 'cancelled'}
+                            onChange={e => choose(step, e.target.value)}
+                            className="text-xs border border-gray-300 rounded px-1 py-0.5 max-w-[8.5rem]"
+                            aria-label="產業鏈"
+                          >
+                            <option value="">選產業鏈</option>
+                            {CHAINS.map(c => (
+                              <option key={c.code} value={c.code}>{c.code} {c.name}</option>
+                            ))}
+                          </select>
+                        )}
+                        {step.select === 'admin' && (
+                          <select
+                            value={o.admin_group || ''}
+                            disabled={busy === step.key || o.status === 'cancelled'}
+                            onChange={e => choose(step, e.target.value)}
+                            className="text-xs border border-gray-300 rounded px-1 py-0.5"
+                            aria-label="行政小組"
+                          >
+                            <option value="">選組別</option>
+                            {ADMIN_GROUPS.map(g => (
+                              <option key={g} value={g}>第 {g} 組</option>
+                            ))}
+                          </select>
+                        )}
                         {date && (
                           <input
                             type="date"
@@ -571,7 +671,7 @@ export default function Onboarding() {
       </div>
 
       {statusFilter === 'in_progress' && counts.in_progress > 0 && (
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mb-4">
+        <div className="grid grid-cols-4 md:grid-cols-7 gap-2 mb-4">
           {PHASES.map((p, i) => (
             <button
               key={p.name}

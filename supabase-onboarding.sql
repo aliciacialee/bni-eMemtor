@@ -9,6 +9,7 @@ create table if not exists onboardings (
   profession text not null,                   -- 行業別
   chain_code text,                            -- 產業鏈代碼；null = 候補（尚未確定）
   mentor text,                                -- 導師
+  admin_group smallint check (admin_group between 1 and 5),  -- 行政小組 1–5
   notes text,                                 -- 備註
   steps jsonb not null default '{}'::jsonb,   -- 各步驟完成日：{ "interview": "2026-12-20", ... }
   oath_date date,                             -- 入會宣誓日（= 會員入會日）
@@ -29,3 +30,6 @@ create trigger onboardings_updated_at
 
 -- 與其他資料表一致（Stage 1）：停用 RLS，導入登入後再改回
 alter table onboardings disable row level security;
+
+-- 既有資料表補欄位（2026-12-22）
+alter table onboardings add column if not exists admin_group smallint check (admin_group between 1 and 5);
