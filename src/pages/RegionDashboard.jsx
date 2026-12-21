@@ -88,7 +88,7 @@ function TrendChart({ series }) {
               points={series.map((s, i) => `${x(i)},${y(l.get(s.totals))}`).join(' ')}
             />
             <circle cx={x(series.length - 1)} cy={y(l.get(last))} r="3.5" fill={l.color} />
-            <text x={x(series.length - 1) - 6} y={y(l.get(last)) - 8} textAnchor="end" fontSize="12" fontWeight="700" fill={l.color}>{l.get(last)}</text>
+            <text x={x(series.length - 1) - 6} y={y(l.get(last)) + (l.key === 'joined' && Math.abs(y(last.joined) - y(last.joined + last.confirmed)) < 18 ? 16 : -8)} textAnchor="end" fontSize="12" fontWeight="700" fill={l.color}>{l.get(last)}</text>
           </g>
         ))}
       </svg>
