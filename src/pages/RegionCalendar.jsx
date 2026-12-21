@@ -3,28 +3,58 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { today, addDays, daysBetween } from '../lib/region'
 
-// 區域行事曆（/region/calendar）
+// 區域行事曆（/region/calendar）：一週一列
 // 資料來自「2026-2027 AVCA區域 行事曆」2027 分頁，存在 region_events
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+const WEEK = ['一', '二', '三', '四', '五', '六', '日'] // 週一開始
 const CATS = [
-  { key: '培訓', color: 'bg-sky-100 text-sky-700' },
-  { key: '會議', color: 'bg-slate-200 text-slate-700' },
-  { key: '工作坊', color: 'bg-violet-100 text-violet-700' },
-  { key: '大型活動', color: 'bg-rose-100 text-rose-700' },
+  { key: '培訓', chip: 'bg-sky-50 border-sky-400 text-sky-900', dot: 'bg-sky-400', pill: 'bg-sky-100 text-sky-700' },
+  { key: '會議', chip: 'bg-slate-50 border-slate-400 text-slate-900', dot: 'bg-slate-400', pill: 'bg-slate-200 text-slate-700' },
+  { key: '工作坊', chip: 'bg-violet-50 border-violet-400 text-violet-900', dot: 'bg-violet-400', pill: 'bg-violet-100 text-violet-700' },
+  { key: '大型活動', chip: 'bg-rose-50 border-rose-500 text-rose-900', dot: 'bg-rose-500', pill: 'bg-rose-100 text-rose-700' },
 ]
-const catColor = k => CATS.find(c => c.key === k)?.color || 'bg-gray-100 text-gray-600'
+const catOf = k => CATS.find(c => c.key === k) || CATS[1]
 
 function md(d) {
   const [, m, day] = d.split('-')
   return `${parseInt(m)}/${parseInt(day)}`
 }
-function wd(d) {
-  return WEEK[new Date(d + 'T00:00:00').getDay()]
+// 該日所在週的週一
+function mondayOf(d) {
+  const dow = (new Date(d + 'T00:00:00').getDay() + 6) % 7
+  return addDays(d, -dow)
 }
-function monthLabel(d) {
-  const [y, m] = d.split('-')
-  return `${y} 年 ${parseInt(m)} 月`
+// ISO 週次
+function isoWeek(monday) {
+  const thu = new Date(addDays(monday, 3) + 'T00:00:00')
+  const jan1 = new Date(thu.getFullYear(), 0, 1)
+  return { year: thu.getFullYear(), week: Math.ceil(((thu - jan1) / 86400000 + 1) / 7) }
+}
+
+// 一個活動在某一天的小卡
+function Chip({ e, day, compact }) {
+  const c = catOf(e.category)
+  const multi = e.end_date !== e.start_date
+  const cont = day > e.start_date // 多日活動的第二天之後
+  const firstTime = (e.time_text || '').split('、')[0]
+  return (
+    <div
+      className={`rounded-md border-l-4 px-2 py-1 ${c.chip} ${cont ? 'opacity-60' : ''}`}
+      title={[e.title, e.time_text, e.location, e.note].filter(Boolean).join('｜')}
+    >
+      <div className={`font-semibold leading-tight ${compact ? 'text-xs' : 'text-sm'}`}>
+        {e.title}
+        {multi && <span className="ml-1 font-normal opacity-70">{cont ? '（續）' : `・${daysBetween(e.start_date, e.end_date) + 1}天`}</span>}
+      </div>
+      {!cont && (
+        <div className={`leading-tight opacity-80 ${compact ? 'text-[11px]' : 'text-xs'}`}>
+          {compact ? (e.time_text?.includes('、') ? '上午＋下午' : firstTime) : e.time_text}
+          {!compact && e.location && `・${e.location}`}
+        </div>
+      )}
+      {!cont && !compact && e.note && <div className="text-[11px] leading-tight opacity-70">{e.note}</div>}
+    </div>
+  )
 }
 
 export default function RegionCalendar() {
@@ -45,34 +75,41 @@ export default function RegionCalendar() {
   }, [])
 
   const now = today()
-  const weekEnd = addDays(now, 7)
+  const thisMonday = mondayOf(now)
 
-  const shown = useMemo(
+  const filtered = useMemo(
     () =>
       events
-        .filter(e => showPast || e.end_date >= now)
         .filter(e => cat === 'all' || e.category === cat)
         .filter(e => !q.trim() || e.title.toLowerCase().includes(q.trim().toLowerCase())),
-    [events, showPast, cat, q, now],
+    [events, cat, q],
   )
 
-  const months = useMemo(() => {
-    const m = []
-    shown.forEach(e => {
-      const key = e.start_date.slice(0, 7)
-      if (!m.length || m[m.length - 1].key !== key) m.push({ key, label: monthLabel(e.start_date), items: [] })
-      m[m.length - 1].items.push(e)
-    })
-    return m
-  }, [shown])
+  // 依週分組：從本週（或第一場活動的那週）到最後一場活動的那週
+  const weeks = useMemo(() => {
+    if (!events.length) return []
+    const first = showPast ? mondayOf(events[0].start_date) : thisMonday
+    const last = mondayOf(events.reduce((a, e) => (e.end_date > a ? e.end_date : a), events[0].end_date))
+    const out = []
+    for (let mon = first; mon <= last; mon = addDays(mon, 7)) {
+      const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i))
+      const byDay = days.map(d => filtered.filter(e => e.start_date <= d && e.end_date >= d))
+      const count = new Set(byDay.flat().map(e => e.id)).size
+      out.push({ mon, days, byDay, count, ...isoWeek(mon) })
+    }
+    return out
+  }, [events, filtered, showPast, thisMonday])
+
+  const filtering = cat !== 'all' || q.trim()
+  const visibleWeeks = filtering ? weeks.filter(w => w.count) : weeks
 
   const next = events.find(e => e.end_date >= now)
-  const thisWeek = events.filter(e => e.end_date >= now && e.start_date < weekEnd).length
+  const thisWeekCount = weeks.find(w => w.mon === thisMonday)?.count ?? 0
 
   return (
     <div className="min-h-screen bg-gray-100">
       <header className="bg-slate-800 text-white">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 px-4 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-4">
           <div>
             <div className="text-xl font-bold tracking-wide">區域行事曆</div>
             <div className="text-xs text-slate-300">2027 AVCA 區｜若有微調以即時公告為主</div>
@@ -83,7 +120,7 @@ export default function RegionCalendar() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-4 px-4 py-5">
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5">
         {loading && <p className="py-10 text-center text-gray-500">載入中…</p>}
         {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">讀取失敗：{error}</div>}
 
@@ -97,7 +134,8 @@ export default function RegionCalendar() {
                   <>
                     <div className="mt-1 text-lg font-bold text-gray-800">{next.title}</div>
                     <div className="text-sm text-gray-600">
-                      {md(next.start_date)}（{wd(next.start_date)}）{next.time_text ? `・${next.time_text.split('、')[0]}` : ''}
+                      {md(next.start_date)}（{WEEK[(new Date(next.start_date + 'T00:00:00').getDay() + 6) % 7]}）
+                      {next.time_text ? `・${next.time_text.split('、')[0]}` : ''}
                     </div>
                     <div className="text-xs text-gray-400">{daysBetween(now, next.start_date) <= 0 ? '進行中' : `${daysBetween(now, next.start_date)} 天後`}</div>
                   </>
@@ -106,25 +144,30 @@ export default function RegionCalendar() {
                 )}
               </div>
               <div className="rounded-xl bg-white p-4 shadow-sm">
-                <div className="text-sm text-gray-500">未來 7 天</div>
-                <div className="mt-1 text-3xl font-bold tabular-nums text-slate-800">{thisWeek}</div>
+                <div className="text-sm text-gray-500">本週</div>
+                <div className="mt-1 text-3xl font-bold tabular-nums text-slate-800">{thisWeekCount}</div>
                 <div className="text-xs text-gray-400">場活動</div>
               </div>
             </div>
 
-            {/* 篩選 */}
+            {/* 篩選與圖例 */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap gap-1.5">
-                {[{ key: 'all', color: '' }, ...CATS].map(c => (
-                  <button
-                    key={c.key}
-                    onClick={() => setCat(c.key)}
-                    className={`rounded-full px-3 py-1.5 text-sm font-medium ${cat === c.key ? 'bg-slate-800 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200'}`}
-                  >
-                    {c.key === 'all' ? '全部' : c.key}
-                  </button>
-                ))}
-              </div>
+              <button
+                onClick={() => setCat('all')}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ${cat === 'all' ? 'bg-slate-800 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200'}`}
+              >
+                全部
+              </button>
+              {CATS.map(c => (
+                <button
+                  key={c.key}
+                  onClick={() => setCat(c.key)}
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${cat === c.key ? 'bg-slate-800 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200'}`}
+                >
+                  <span className={`h-2.5 w-2.5 rounded-full ${c.dot}`} />
+                  {c.key}
+                </button>
+              ))}
               <input
                 value={q}
                 onChange={e => setQ(e.target.value)}
@@ -133,56 +176,88 @@ export default function RegionCalendar() {
               />
               <label className="ml-auto flex items-center gap-1.5 text-sm text-gray-600">
                 <input type="checkbox" checked={showPast} onChange={e => setShowPast(e.target.checked)} />
-                顯示已結束
+                顯示過去的週
               </label>
             </div>
 
-            {/* 月份列表 */}
-            {months.length === 0 && <p className="py-10 text-center text-gray-500">沒有符合的活動</p>}
-            {months.map(m => (
-              <section key={m.key} className="overflow-hidden rounded-xl bg-white shadow-sm">
-                <h2 className="border-b border-gray-100 bg-gray-50 px-4 py-2 text-sm font-bold text-gray-700">
-                  {m.label}
-                  <span className="ml-2 font-normal text-gray-400">{m.items.length} 場</span>
-                </h2>
-                <ul>
-                  {m.items.map(e => {
-                    const past = e.end_date < now
-                    const ongoing = e.start_date <= now && e.end_date >= now
-                    const soon = !past && e.start_date < weekEnd
-                    const multi = e.end_date !== e.start_date
-                    return (
-                      <li
-                        key={e.id}
-                        className={`flex gap-3 border-t border-gray-100 px-4 py-3 first:border-t-0 ${soon ? 'bg-amber-50' : ''} ${past ? 'opacity-50' : ''}`}
-                      >
-                        <div className="w-16 shrink-0 text-center">
-                          <div className="text-lg font-bold leading-tight tabular-nums text-gray-800">{md(e.start_date)}</div>
-                          <div className="text-xs text-gray-500">
-                            週{wd(e.start_date)}
-                            {multi && `–${wd(e.end_date)}`}
-                          </div>
+            {/* 週一到週日的欄位標題（電腦版） */}
+            <div className="sticky top-0 z-10 hidden grid-cols-[88px_repeat(7,minmax(0,1fr))] gap-1 rounded-lg bg-gray-100/95 py-1 text-center text-xs font-semibold text-gray-500 backdrop-blur md:grid">
+              <div />
+              {WEEK.map((w, i) => (
+                <div key={w} className={i >= 5 ? 'text-rose-500' : ''}>週{w}</div>
+              ))}
+            </div>
+
+            {visibleWeeks.length === 0 && <p className="py-10 text-center text-gray-500">沒有符合的活動</p>}
+
+            {visibleWeeks.map((w, wi) => {
+              const isThis = w.mon === thisMonday
+              const newMonth = wi === 0 || w.mon.slice(0, 7) !== visibleWeeks[wi - 1].mon.slice(0, 7)
+              return (
+                <div key={w.mon}>
+                  {newMonth && (
+                    <h2 className="mb-2 mt-4 text-base font-bold text-gray-700">
+                      {w.mon.slice(0, 4)} 年 {parseInt(w.mon.slice(5, 7))} 月
+                    </h2>
+                  )}
+
+                  <section className={`overflow-hidden rounded-xl bg-white shadow-sm ${isThis ? 'ring-2 ring-amber-400' : ''}`}>
+                    {/* 電腦版：一週七格 */}
+                    <div className="hidden grid-cols-[88px_repeat(7,minmax(0,1fr))] md:grid">
+                      <div className={`flex flex-col justify-center border-r border-gray-100 px-2 py-2 text-center ${isThis ? 'bg-amber-50' : 'bg-gray-50'}`}>
+                        <div className="text-sm font-bold text-gray-700">W{w.week}</div>
+                        <div className="text-[11px] text-gray-500">
+                          {md(w.days[0])}–{md(w.days[6])}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-gray-800">{e.title}</span>
-                            <span className={`rounded-full px-2 py-0.5 text-xs ${catColor(e.category)}`}>{e.category}</span>
-                            {multi && <span className="text-xs text-gray-500">{md(e.start_date)}–{md(e.end_date)}</span>}
-                            {ongoing && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">進行中</span>}
-                            {soon && !ongoing && <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-medium text-amber-800">{daysBetween(now, e.start_date)} 天後</span>}
+                        {isThis && <div className="mt-1 text-[11px] font-semibold text-amber-700">本週</div>}
+                        {!isThis && w.count > 0 && <div className="mt-1 text-[11px] text-gray-400">{w.count} 場</div>}
+                      </div>
+                      {w.days.map((d, i) => {
+                        const isToday = d === now
+                        return (
+                          <div
+                            key={d}
+                            className={`min-h-[72px] space-y-1 border-r border-gray-100 p-1.5 last:border-r-0 ${i >= 5 ? 'bg-rose-50/30' : ''} ${isToday ? 'bg-amber-50' : ''} ${d < now ? 'opacity-50' : ''}`}
+                          >
+                            <div className={`text-xs ${isToday ? 'font-bold text-amber-700' : 'text-gray-400'}`}>{md(d)}</div>
+                            {w.byDay[i].map(e => (
+                              <Chip key={e.id} e={e} day={d} compact />
+                            ))}
                           </div>
-                          <div className="mt-0.5 text-sm text-gray-600">
-                            {e.time_text || '時間未定'}
-                            {e.location && <span className="text-gray-400">・{e.location}</span>}
+                        )
+                      })}
+                    </div>
+
+                    {/* 手機版：一週一張卡，只列有活動的日子 */}
+                    <div className="md:hidden">
+                      <div className={`flex items-baseline gap-2 border-b border-gray-100 px-3 py-2 ${isThis ? 'bg-amber-50' : 'bg-gray-50'}`}>
+                        <span className="text-sm font-bold text-gray-700">W{w.week}</span>
+                        <span className="text-xs text-gray-500">
+                          {md(w.days[0])}–{md(w.days[6])}
+                        </span>
+                        {isThis && <span className="text-xs font-semibold text-amber-700">本週</span>}
+                        <span className="ml-auto text-xs text-gray-400">{w.count ? `${w.count} 場` : '無活動'}</span>
+                      </div>
+                      {w.days.map((d, i) =>
+                        w.byDay[i].length ? (
+                          <div key={d} className={`flex gap-3 border-b border-gray-50 px-3 py-2 last:border-b-0 ${d < now ? 'opacity-50' : ''}`}>
+                            <div className="w-10 shrink-0 text-center">
+                              <div className={`text-sm font-bold ${d === now ? 'text-amber-700' : 'text-gray-800'}`}>{md(d)}</div>
+                              <div className={`text-xs ${i >= 5 ? 'text-rose-500' : 'text-gray-400'}`}>週{WEEK[i]}</div>
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              {w.byDay[i].map(e => (
+                                <Chip key={e.id} e={e} day={d} />
+                              ))}
+                            </div>
                           </div>
-                          {e.note && <div className="mt-0.5 text-xs text-gray-500">{e.note}</div>}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ))}
+                        ) : null,
+                      )}
+                    </div>
+                  </section>
+                </div>
+              )
+            })}
           </>
         )}
       </main>
