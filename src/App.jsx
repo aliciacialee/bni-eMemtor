@@ -25,6 +25,7 @@ const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/chains', label: '產業鏈名單' },
   { to: '/one-on-one', label: '一對一統計' },
+  { to: '/calendar', label: '區域行事曆' },
 ]
 
 function Layout({ children }) {
@@ -32,8 +33,8 @@ function Layout({ children }) {
     <div className="min-h-screen bg-gray-50">
       <header className="bg-red-700 text-white shadow">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-6">
-          <span className="font-bold text-lg tracking-wide">BNI 新太洋</span>
-          <nav className="flex gap-1">
+          <span className="shrink-0 whitespace-nowrap font-bold text-lg tracking-wide">BNI 新太洋</span>
+          <nav className="flex flex-wrap gap-1">
             {NAV.map(({ to, label }) => (
               <NavLink
                 key={to}
@@ -83,6 +84,7 @@ export default function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/chains" element={<ChainList />} />
                 <Route path="/one-on-one" element={<OneOnOne />} />
+                <Route path="/calendar" element={<RegionCalendar embedded />} />
               </Routes>
             </Layout>
           }

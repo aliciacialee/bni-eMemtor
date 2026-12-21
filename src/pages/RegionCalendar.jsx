@@ -57,7 +57,8 @@ function Chip({ seg, compact }) {
   )
 }
 
-export default function RegionCalendar() {
+// embedded：放在新太洋管理工具的導覽列底下（/calendar），不另外畫頁首
+export default function RegionCalendar({ embedded = false }) {
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -125,7 +126,13 @@ export default function RegionCalendar() {
   const thisWeekCount = weeks.find(w => w.mon === thisMonday)?.count ?? 0
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className={embedded ? '' : 'min-h-screen bg-gray-100'}>
+      {embedded ? (
+        <div className="mb-1">
+          <h1 className="text-xl font-bold text-gray-800">區域行事曆</h1>
+          <p className="text-xs text-gray-500">2027 AVCA 區｜若有微調以即時公告為主</p>
+        </div>
+      ) : (
       <header className="bg-slate-800 text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-4">
           <div>
@@ -137,8 +144,9 @@ export default function RegionCalendar() {
           </Link>
         </div>
       </header>
+      )}
 
-      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5">
+      <main className={embedded ? 'space-y-4 py-3' : 'mx-auto max-w-6xl space-y-4 px-4 py-5'}>
         {loading && <p className="py-10 text-center text-gray-500">載入中…</p>}
         {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">讀取失敗：{error}</div>}
 
