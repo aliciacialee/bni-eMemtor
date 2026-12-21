@@ -80,7 +80,7 @@ create table if not exists region_events (
   time_text text,                       -- 例：09:00-12:00、14:00-17:00
   location text,
   note text,
-  category text,                        -- 培訓／會議／工作坊／大型活動
+  category text,                        -- 國家培訓（M1、M2、工作坊）／區域培訓／會議／大型活動
   source text default '2026-2027 AVCA區域 行事曆',
   created_at timestamptz default now()
 );

@@ -8,12 +8,12 @@ import { today, addDays, daysBetween } from '../lib/region'
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'] // 週一開始
 const CATS = [
-  { key: '培訓', chip: 'bg-sky-50 border-sky-400 text-sky-900', dot: 'bg-sky-400', pill: 'bg-sky-100 text-sky-700' },
+  { key: '國家培訓', chip: 'bg-violet-50 border-violet-400 text-violet-900', dot: 'bg-violet-400', pill: 'bg-violet-100 text-violet-700' },
+  { key: '區域培訓', chip: 'bg-sky-50 border-sky-400 text-sky-900', dot: 'bg-sky-400', pill: 'bg-sky-100 text-sky-700' },
   { key: '會議', chip: 'bg-slate-50 border-slate-400 text-slate-900', dot: 'bg-slate-400', pill: 'bg-slate-200 text-slate-700' },
-  { key: '工作坊', chip: 'bg-violet-50 border-violet-400 text-violet-900', dot: 'bg-violet-400', pill: 'bg-violet-100 text-violet-700' },
   { key: '大型活動', chip: 'bg-rose-50 border-rose-500 text-rose-900', dot: 'bg-rose-500', pill: 'bg-rose-100 text-rose-700' },
 ]
-const catOf = k => CATS.find(c => c.key === k) || CATS[1]
+const catOf = k => CATS.find(c => c.key === k) || CATS[2]
 
 function md(d) {
   const [, m, day] = d.split('-')
