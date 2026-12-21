@@ -31,6 +31,7 @@ const PHASES = [
     steps: [
       { key: 'mentor_invite', label: '邀請導師，並邀請導師入群' },
       { key: 'golden72', label: '進行黃金 72 小時' },
+      { key: 'member_briefing', label: '會員簡報' },
       { key: 'chain_group', label: '產業鏈分組', select: 'chain' },
       { key: 'admin_group', label: '行政小組分組', select: 'admin' },
     ],
