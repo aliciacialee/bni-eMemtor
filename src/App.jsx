@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route, NavLink, useLocation } from 'react-router-dom'
 import Members from './pages/Members'
 import RenewalAlert from './pages/RenewalAlert'
 import PresentationHistory from './pages/PresentationHistory'
@@ -16,43 +17,137 @@ import RegionDashboard from './pages/RegionDashboard'
 import RegionMembers from './pages/RegionMembers'
 import RegionCalendar from './pages/RegionCalendar'
 
-const NAV = [
-  { to: '/', label: '會員管理' },
-  { to: '/onboarding', label: '新會員入會' },
-  { to: '/renewal', label: '續約提醒' },
-  { to: '/history', label: '專講歷程' },
-  { to: '/schedule', label: '排程管理' },
-  { to: '/dashboard', label: 'Dashboard' },
-  { to: '/chains', label: '產業鏈名單' },
-  { to: '/one-on-one', label: '一對一統計' },
-  { to: '/calendar', label: '區域行事曆' },
+// 選單分組。之後加新頁面：放進合適的組別即可。
+// roles：將來做會員登入時，用來控制誰看得到（admin＝幹部，member＝一般會員）。
+const NAV_GROUPS = [
+  {
+    title: '會員',
+    items: [
+      { to: '/', label: '會員管理', roles: ['admin'] },
+      { to: '/onboarding', label: '新會員入會', roles: ['admin'] },
+      { to: '/renewal', label: '續約提醒', roles: ['admin'] },
+    ],
+  },
+  {
+    title: '例會',
+    items: [
+      { to: '/schedule', label: '排程管理', roles: ['admin'] },
+      { to: '/history', label: '專講歷程', roles: ['admin'] },
+      { to: '/one-on-one', label: '一對一統計', roles: ['admin'] },
+    ],
+  },
+  {
+    title: '數據',
+    items: [
+      { to: '/dashboard', label: 'Dashboard', roles: ['admin'] },
+      { to: '/chains', label: '產業鏈名單', roles: ['admin'] },
+    ],
+  },
+  {
+    title: '區域',
+    items: [
+      { to: '/calendar', label: '區域行事曆', roles: ['admin', 'member'] },
+      { to: '/region', label: '區域 Dashboard', roles: ['admin'], external: true },
+      { to: '/region/members', label: '區域會員名單', roles: ['admin'], external: true },
+    ],
+  },
 ]
 
+// 目前還沒有登入功能，先當作幹部（看得到全部）
+const CURRENT_ROLE = 'admin'
+
+function SideNav({ onNavigate }) {
+  return (
+    <nav className="flex flex-col gap-5 py-4">
+      {NAV_GROUPS.map(group => {
+        const items = group.items.filter(i => i.roles.includes(CURRENT_ROLE))
+        if (!items.length) return null
+        return (
+          <div key={group.title}>
+            <div className="px-4 mb-1 text-xs font-semibold tracking-wider text-gray-400">{group.title}</div>
+            <ul className="flex flex-col gap-0.5 px-2">
+              {items.map(({ to, label, external }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    end={to === '/'}
+                    onClick={onNavigate}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
+                        isActive ? 'bg-red-50 text-red-700 font-semibold' : 'text-gray-700 hover:bg-gray-100'
+                      }`
+                    }
+                  >
+                    {label}
+                    {external && <span className="text-xs text-gray-300">↗</span>}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
+
 function Layout({ children }) {
+  const [open, setOpen] = useState(false)
+  const location = useLocation()
+  const current = NAV_GROUPS.flatMap(g => g.items).find(i =>
+    i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to),
+  )
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = e => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-red-700 text-white shadow">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-6">
-          <span className="shrink-0 whitespace-nowrap font-bold text-lg tracking-wide">BNI 新太洋</span>
-          <nav className="flex flex-wrap gap-1">
-            {NAV.map(({ to, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                className={({ isActive }) =>
-                  `px-3 py-1.5 rounded text-sm font-medium transition-colors ${
-                    isActive ? 'bg-white text-red-700' : 'text-red-100 hover:bg-red-600'
-                  }`
-                }
-              >
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
+      {/* 手機：上方紅色列＋選單按鈕 */}
+      <header className="md:hidden sticky top-0 z-30 bg-red-700 text-white shadow flex items-center gap-3 px-3 py-2.5">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="p-1.5 rounded hover:bg-red-600"
+          aria-label="開啟選單"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <span className="font-bold tracking-wide whitespace-nowrap">BNI 新太洋</span>
+        {current && <span className="text-sm text-red-100 truncate">・{current.label}</span>}
       </header>
-      <main className="max-w-6xl mx-auto px-4 py-6">{children}</main>
+
+      {/* 手機：抽屜選單 */}
+      {open && (
+        <div className="md:hidden fixed inset-0 z-40">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl overflow-y-auto">
+            <div className="flex items-center justify-between bg-red-700 text-white px-4 py-3">
+              <span className="font-bold tracking-wide">BNI 新太洋</span>
+              <button type="button" onClick={() => setOpen(false)} className="p-1 rounded hover:bg-red-600" aria-label="關閉選單">
+                ✕
+              </button>
+            </div>
+            <SideNav onNavigate={() => setOpen(false)} />
+          </aside>
+        </div>
+      )}
+
+      {/* 電腦：左側固定選單 */}
+      <aside className="hidden md:flex md:flex-col fixed inset-y-0 left-0 w-56 bg-white border-r border-gray-200 overflow-y-auto">
+        <div className="bg-red-700 text-white px-4 py-4 font-bold text-lg tracking-wide whitespace-nowrap">BNI 新太洋</div>
+        <SideNav />
+      </aside>
+
+      <main className="md:pl-56">
+        <div className="max-w-6xl mx-auto px-4 py-6">{children}</div>
+      </main>
     </div>
   )
 }
