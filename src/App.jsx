@@ -47,8 +47,6 @@ const NAV_GROUPS = [
     title: '區域',
     items: [
       { to: '/calendar', label: '區域行事曆', roles: ['admin', 'member'] },
-      { to: '/region', label: '區域 Dashboard', roles: ['admin'], external: true },
-      { to: '/region/members', label: '區域會員名單', roles: ['admin'], external: true },
     ],
   },
 ]
@@ -66,7 +64,7 @@ function SideNav({ onNavigate }) {
           <div key={group.title}>
             <div className="px-4 mb-1 text-xs font-semibold tracking-wider text-gray-400">{group.title}</div>
             <ul className="flex flex-col gap-0.5 px-2">
-              {items.map(({ to, label, external }) => (
+              {items.map(({ to, label }) => (
                 <li key={to}>
                   <NavLink
                     to={to}
@@ -79,7 +77,6 @@ function SideNav({ onNavigate }) {
                     }
                   >
                     {label}
-                    {external && <span className="text-xs text-gray-300">↗</span>}
                   </NavLink>
                 </li>
               ))}
