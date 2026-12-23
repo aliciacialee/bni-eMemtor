@@ -296,7 +296,8 @@ export default function RegionCalendar({ embedded = false, shared = false }) {
               </div>
             )}
 
-            {/* 篩選與圖例 */}
+            {/* 篩選列＋週一到週日表頭：捲動時一起固定在上方 */}
+            <div className="sticky top-0 z-20 -mx-1 space-y-2 bg-gray-100/95 px-1 py-2 backdrop-blur">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setCat('all')}
@@ -327,11 +328,12 @@ export default function RegionCalendar({ embedded = false, shared = false }) {
             </div>
 
             {/* 週一到週日的欄位標題（電腦版） */}
-            <div className="sticky top-0 z-10 hidden grid-cols-[88px_repeat(7,minmax(0,1fr))] gap-1 rounded-lg bg-gray-100/95 py-1 text-center text-xs font-semibold text-gray-500 backdrop-blur md:grid">
+            <div className="hidden grid-cols-[88px_repeat(7,minmax(0,1fr))] gap-1 rounded-lg bg-white/70 py-1 text-center text-xs font-semibold text-gray-500 md:grid">
               <div />
               {WEEK.map((w, i) => (
                 <div key={w} className={i >= 5 ? 'text-rose-500' : ''}>週{w}</div>
               ))}
+            </div>
             </div>
 
             {visibleWeeks.length === 0 && <p className="py-10 text-center text-gray-500">沒有符合的活動</p>}
