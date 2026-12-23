@@ -153,6 +153,14 @@ export const survey = {
           rows: 3,
           required: true,
         },
+        {
+          id: 'intro_draft',
+          type: 'text',
+          label: '我的 30 秒自我介紹文案（自由發揮，選填）',
+          placeholder: '把上面三點串起來，用你自己的話寫一段 30 秒的自我介紹',
+          rows: 6,
+          required: false,
+        },
       ],
     },
     {
