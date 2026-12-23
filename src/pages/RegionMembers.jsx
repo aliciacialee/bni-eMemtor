@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import RegionFooter from '../components/RegionFooter'
 import { supabase } from '../lib/supabase'
 import { today, daysBetween, ChapterName } from '../lib/region'
 
@@ -197,6 +198,7 @@ export default function RegionMembers() {
           </>
         )}
       </main>
+      <RegionFooter />
     </div>
   )
 }
