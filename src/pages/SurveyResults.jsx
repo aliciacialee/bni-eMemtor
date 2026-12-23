@@ -83,7 +83,7 @@ export default function SurveyResults({ survey }) {
               const vals = rows.map((r) => r.answers?.[q.id]).filter((v) => v !== undefined && v !== '')
               return (
                 <section key={q.id} className="rounded-xl bg-white p-5 shadow-sm">
-                  <h2 className="mb-3 font-bold leading-relaxed text-[#0F1B2D]">{q.label}</h2>
+                  <h2 className="mb-3 font-bold leading-relaxed text-[#0F1B2D]">{q.statement || q.label}</h2>
 
                   {q.type === 'rating' && (
                     <>
@@ -112,6 +112,12 @@ export default function SurveyResults({ survey }) {
                     </div>
                   )}
 
+                  {q.type === 'confirm' && (
+                    <p className="text-sm text-slate-700">
+                      已勾選 <span className="text-2xl font-black text-[#8A6A2E]">{vals.filter((v) => v === true).length}</span> 人：
+                      {rows.filter((r) => r.answers?.[q.id] === true).map((r) => r.respondent).join('、') || '—'}
+                    </p>
+                  )}
                   {(q.type === 'text' || q.type === 'linked') && (
                     <ul className="space-y-2 text-sm text-slate-700">
                       {rows

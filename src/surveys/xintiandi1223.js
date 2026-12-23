@@ -105,6 +105,14 @@ export const survey = {
           required: false,
           showIf: (answers) => (answers.invite_help || []).includes('其他'),
         },
+        {
+          id: 'dna_commit',
+          type: 'confirm',
+          label: '我的承諾',
+          statement: '我會在 2 天內主動和 DnA 團隊預約線上討論，一起規劃我的邀約行動。',
+          required: true,
+          showIf: isMember,
+        },
       ],
     },
     {

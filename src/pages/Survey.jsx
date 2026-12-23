@@ -119,7 +119,7 @@ export default function Survey({ survey }) {
     const miss = []
     if (!respondent) miss.push('respondent')
     for (const q of visibleQuestions) {
-      if (isRequired(q) && isEmpty(answers[q.id])) miss.push(q.id)
+      if (isRequired(q) && (q.type === 'confirm' ? answers[q.id] !== true : isEmpty(answers[q.id]))) miss.push(q.id)
     }
     if (miss.length) {
       setMissing(miss)
@@ -231,6 +231,21 @@ export default function Survey({ survey }) {
                     <Rating name={q.id} value={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} />
                   )}
                   {q.hint && <p className="-mt-2 mb-3 text-sm text-slate-500">{q.hint}</p>}
+                  {q.type === 'confirm' && (
+                    <label
+                      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border-2 px-4 py-3 text-[#0F1B2D] ${
+                        answers[q.id] ? 'border-[#C9A45C] bg-[#FBF5E8]' : 'border-slate-300 bg-white'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={answers[q.id] === true}
+                        onChange={(e) => setAnswer(q.id, e.target.checked)}
+                        className="mt-1 h-5 w-5 shrink-0 accent-[#C9A45C]"
+                      />
+                      <span className="font-semibold leading-relaxed">{q.statement}</span>
+                    </label>
+                  )}
                   {q.type === 'linked' && (
                     <Choice
                       name={q.id}
