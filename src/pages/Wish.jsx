@@ -34,6 +34,20 @@ function Header({ board, subtitle }) {
 }
 
 function NameSelect({ id, board, value, onChange }) {
+  // 記得這支手機／電腦上次選的名字；選過就只顯示名字，要換再點「更換」
+  const [editing, setEditing] = useState(!value)
+  if (value && !editing) {
+    return (
+      <div className="flex h-11 items-center justify-between rounded-lg border border-[#C9A45C] bg-[#FBF5E8] px-3">
+        <span className="text-slate-800">
+          我是 <span className="font-bold text-[#0F1B2D]">{value}</span>
+        </span>
+        <button type="button" onClick={() => setEditing(true)} className="text-sm font-semibold text-[#8A6A2E] underline">
+          更換
+        </button>
+      </div>
+    )
+  }
   return (
     <select
       id={id}
@@ -41,10 +55,11 @@ function NameSelect({ id, board, value, onChange }) {
       onChange={(e) => {
         onChange(e.target.value)
         saveName(e.target.value)
+        if (e.target.value) setEditing(false)
       }}
       className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-800 focus:border-[#C9A45C] focus:outline-none"
     >
-      <option value="">請選擇</option>
+      <option value="">請選擇你的名字</option>
       {board.people.map((p) => (
         <option key={p} value={p}>
           {p}
