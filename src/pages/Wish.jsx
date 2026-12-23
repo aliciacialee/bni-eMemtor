@@ -87,16 +87,17 @@ function FiveForces() {
       <p className="mt-1 text-sm text-[#B9C2D0]">從這五個方向想一想，你需要哪一種隊友。</p>
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:grid-rows-3">
         {FIVE.map((f) => {
+          // BNI 會員：電腦上仍在十字中間；手機直排時排到最後，不特別強調
           const center = f.key === 'center'
           return (
             <div
               key={f.key}
-              className={`${f.pos} ${center ? 'order-first bg-[#C9A45C] text-[#0F1B2D] sm:order-none' : 'border border-[#2C3D57] bg-[#17263D]'} rounded-xl p-4`}
+              className={`${f.pos} ${center ? 'order-last sm:order-none' : ''} rounded-xl border border-[#2C3D57] bg-[#17263D] p-4`}
             >
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className={`text-xs font-bold ${center ? 'text-[#0F1B2D]' : 'text-[#C9A45C]'}`}>{f.dir}</span>
+                <span className="text-xs font-bold text-[#C9A45C]">{f.dir}</span>
                 <span className="text-lg font-black">{f.zh}</span>
-                <span className={`text-xs ${center ? 'text-[#2A3445]' : 'text-[#B9C2D0]'}`}>{f.en}</span>
+                <span className="text-xs text-[#B9C2D0]">{f.en}</span>
               </p>
               <p className="mt-1 text-sm leading-relaxed">{f.desc}</p>
             </div>
