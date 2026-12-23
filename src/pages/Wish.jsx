@@ -286,7 +286,10 @@ export function WishWall({ board }) {
     return () => clearInterval(t)
   }, [load])
 
-  const wishes = [...(board.seedWishes || []), ...rows.filter((r) => field(r.answers, 'type') === 'wish')]
+  const allWishes = [...(board.seedWishes || []), ...rows.filter((r) => field(r.answers, 'type') === 'wish')]
+  // 同一個人的願望排在一起，順序依第一次出現
+  const order = [...new Set(allWishes.map((w) => w.respondent))]
+  const wishes = order.flatMap((name) => allWishes.filter((w) => w.respondent === name))
   const helpsFor = (id) =>
     rows.filter((r) => field(r.answers, 'type') === 'help' && field(r.answers, 'wish_id') === id)
 
@@ -310,43 +313,82 @@ export function WishWall({ board }) {
         {loaded && wishes.length === 0 && (
           <p className="rounded-xl bg-white p-8 text-center text-slate-500 shadow-sm">還沒有人許願，當第一個吧！</p>
         )}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {wishes.map((w) => {
-            const helps = helpsFor(w.id)
-            return (
-              <article key={w.id} className="flex flex-col rounded-xl border-t-4 border-[#C9A45C] bg-white p-5 shadow-sm">
-                <p className="text-xs font-bold tracking-[0.2em] text-[#8A6A2E]">{w.respondent} 的願望</p>
-                <h2 className="mt-1 text-xl font-black leading-snug text-[#0F1B2D]">{field(w.answers, 'industry')}</h2>
-                <div className="mt-3 flex-1 space-y-2">
-                  {helps.map((h) => (
-                    <p key={h.id} className="rounded-lg bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700">
-                      <span className="font-bold text-[#8A6A2E]">{h.respondent}：</span>
-                      {field(h.answers, 'contact')}
-                    </p>
-                  ))}
-                </div>
-                {openId === w.id ? (
-                  <HelpForm
-                    board={board}
-                    wish={w}
-                    onDone={() => {
-                      setOpenId(null)
-                      load()
-                    }}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(w.id)}
-                    className="mt-3 h-11 rounded-lg border-2 border-[#C9A45C] text-sm font-bold text-[#8A6A2E] hover:bg-[#FBF5E8]"
-                  >
-                    🙋 我可以幫忙{helps.length > 0 && `（已有 ${helps.length} 位）`}
-                  </button>
-                )}
-              </article>
-            )
-          })}
-        </div>
+        {wishes.length > 0 && (
+          <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+            <table className="w-full border-collapse text-left">
+              <thead className="hidden bg-[#0F1B2D] text-sm text-[#C9A45C] sm:table-header-group">
+                <tr>
+                  <th className="w-32 px-5 py-3 font-bold">許願人</th>
+                  <th className="w-56 px-5 py-3 font-bold">需要的行業別</th>
+                  <th className="px-5 py-3 font-bold">誰可以幫忙</th>
+                  <th className="w-40 px-5 py-3" aria-label="動作"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {wishes.map((w, i) => {
+                  const helps = helpsFor(w.id)
+                  const firstOfPerson = i === 0 || wishes[i - 1].respondent !== w.respondent
+                  return (
+                    <tr
+                      key={w.id}
+                      className={`block border-slate-200 sm:table-row ${firstOfPerson ? 'border-t-2' : 'border-t'} ${i % 2 ? 'bg-[#FBF8F1]' : 'bg-white'}`}
+                    >
+                      <td className="block px-5 pt-4 text-sm font-bold text-[#8A6A2E] sm:table-cell sm:py-4 sm:align-top">
+                        {firstOfPerson ? w.respondent : <span className="sm:invisible">{w.respondent}</span>}
+                      </td>
+                      <td className="block px-5 pt-1 text-lg font-black text-[#0F1B2D] sm:table-cell sm:py-4 sm:align-top">
+                        {field(w.answers, 'industry')}
+                      </td>
+                      <td className="block px-5 pt-2 sm:table-cell sm:py-4 sm:align-top">
+                        {helps.length === 0 ? (
+                          <span className="text-sm text-slate-400">還沒有人認領</span>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {helps.map((h) => (
+                              <li key={h.id} className="text-sm leading-relaxed text-slate-700">
+                                <span className="font-bold text-[#8A6A2E]">{h.respondent}：</span>
+                                {field(h.answers, 'contact')}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {openId === w.id && (
+                          <HelpForm
+                            board={board}
+                            wish={w}
+                            onDone={() => {
+                              setOpenId(null)
+                              load()
+                            }}
+                          />
+                        )}
+                      </td>
+                      <td className="block px-5 pb-4 pt-3 sm:table-cell sm:py-4 sm:align-top">
+                        {openId === w.id ? (
+                          <button
+                            type="button"
+                            onClick={() => setOpenId(null)}
+                            className="h-10 w-full rounded-lg text-sm font-semibold text-slate-500 underline"
+                          >
+                            取消
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setOpenId(w.id)}
+                            className="h-10 w-full rounded-lg border-2 border-[#C9A45C] text-sm font-bold text-[#8A6A2E] hover:bg-[#FBF5E8]"
+                          >
+                            🙋 我可以幫忙
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
         <FiveForces />
       </main>
     </div>
