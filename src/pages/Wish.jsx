@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { chains } from '../wishes/chains'
 
 const NAME_KEY = 'wish-board-name'
 
@@ -103,6 +104,49 @@ function FiveForces() {
             </div>
           )
         })}
+      </div>
+    </section>
+  )
+}
+
+/* ---------- Power Team 產業鏈表 ---------- */
+function ChainTable() {
+  return (
+    <section className="mt-10 rounded-2xl bg-white p-6 shadow-sm sm:p-8">
+      <p className="text-xs font-medium tracking-[0.3em] text-[#8A6A2E]">產業鏈</p>
+      <h2 className="mt-1 text-xl font-black text-[#0F1B2D] sm:text-2xl">Power Team 招募矩陣</h2>
+      <p className="mt-1 text-sm text-slate-500">看看你的隊友可能在哪一條產業鏈裡。</p>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {chains.map((c) => (
+          <div key={c.name} className="flex flex-col gap-2">
+            <div className="rounded-lg border-b-4 border-[#C9A45C] bg-[#0F1B2D] px-4 py-3 text-[#F5F1E8]">
+              <p className="text-lg font-black">{c.name}</p>
+              <p className="text-xs text-[#B9C2D0]">{c.en}</p>
+            </div>
+            <div className="space-y-0.5 rounded-lg bg-[#C9A45C] px-3 py-2 text-sm font-bold text-[#0F1B2D]">
+              {c.members.map((m) => (
+                <p key={m}>{m}</p>
+              ))}
+            </div>
+            <p className="px-1 text-xs leading-relaxed text-slate-500">服務對象：{c.clients}</p>
+            <ul className="space-y-1.5">
+              {c.items.map(([name, tag, who]) => (
+                <li key={name} className="flex flex-wrap items-center justify-between gap-1 rounded-md bg-[#F7F2E8] px-3 py-2 text-sm text-[#1A2433]">
+                  <span className="font-semibold">{name}</span>
+                  {tag && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] ${
+                        tag === 'inv' ? 'bg-[#C9A45C] font-bold text-[#0F1B2D]' : 'border border-[#C9A45C] text-[#8A6A2E]'
+                      }`}
+                    >
+                      {tag === 'inv' ? '可邀約' : '想認識'}・{who}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </section>
   )
@@ -347,8 +391,11 @@ export function WishWall({ board }) {
             )
           })}
         </div>
-        <FiveForces />
       </main>
+      <div className="mx-auto max-w-7xl px-5 pb-12">
+        <FiveForces />
+        <ChainTable />
+      </div>
     </div>
   )
 }
