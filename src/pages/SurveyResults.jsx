@@ -112,7 +112,7 @@ export default function SurveyResults({ survey }) {
                     </div>
                   )}
 
-                  {q.type === 'text' && (
+                  {(q.type === 'text' || q.type === 'linked') && (
                     <ul className="space-y-2 text-sm text-slate-700">
                       {rows
                         .filter((r) => r.answers?.[q.id])
@@ -122,7 +122,9 @@ export default function SurveyResults({ survey }) {
                               {r.respondent}
                               {r.answers.industry && `（${r.answers.industry}）`}
                             </span>
-                            <span className="whitespace-pre-line">{r.answers[q.id]}</span>
+                            <span className="whitespace-pre-line">
+                              {Array.isArray(r.answers[q.id]) ? r.answers[q.id].join('\n') : r.answers[q.id]}
+                            </span>
                           </li>
                         ))}
                       {!vals.length && <li className="text-slate-400">尚無回覆</li>}

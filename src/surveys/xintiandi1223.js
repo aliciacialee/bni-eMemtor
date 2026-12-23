@@ -1,3 +1,6 @@
+import { supabase } from '../lib/supabase'
+import { wishBoard } from '../wishes/xintiandi1223'
+
 // 新天地 2026/12/23 線上交流回饋＋30 秒自我介紹文案
 
 const INDUSTRIES = {
@@ -10,6 +13,26 @@ const INDUSTRIES = {
   Sylvie: '甜點外燴',
 }
 const DNA = ['Alicia（DnA）', '俞萱（DnA）', '政儒（DnA）']
+
+// 讀取這位填答者在 12/23 許願牆上按「我可以幫忙」寫下的項目
+async function loadMyHelps(respondent) {
+  const { data, error } = await supabase
+    .from('survey_responses')
+    .select('id, respondent, answers')
+    .eq('event_name', wishBoard.eventName)
+    .eq('event_date', wishBoard.eventDate)
+  if (error) return []
+  const get = (r, id) => (r.answers || []).find((a) => a.id === id)?.answer
+  const wishes = [...wishBoard.seedWishes, ...data.filter((r) => get(r, 'type') === 'wish')]
+  return data
+    .filter((r) => r.respondent === respondent && get(r, 'type') === 'help')
+    .map((h) => {
+      const w = wishes.find((x) => x.id === get(h, 'wish_id'))
+      const target = w ? `幫 ${w.respondent} 找「${get(w, 'industry')}」` : '許願牆上的認領'
+      return `${target}：${get(h, 'contact')}`
+    })
+}
+const hasHelps = (_a, _r, ctx) => (ctx?.linked?.invite_from_wall || []).length > 0
 
 const isMember = (_answers, respondent) => Boolean(INDUSTRIES[respondent])
 
@@ -50,18 +73,28 @@ export const survey = {
       title: '邀約行動',
       questions: [
         {
+          id: 'invite_from_wall',
+          type: 'linked',
+          label: '你在許願牆上說可以幫忙的，這週要行動的是哪幾個？（可複選）',
+          hint: '以下是你今晚在許願牆按「我可以幫忙」寫下的內容。',
+          loadOptions: loadMyHelps,
+          showIf: hasHelps,
+          required: true,
+        },
+        {
           id: 'invite_target',
           type: 'text',
-          label: '這週我要邀誰？',
+          label: '這週我（還）想邀誰？',
           placeholder: '例如：做物理治療的朋友 王小明',
           rows: 2,
-          required: true,
+          // 許願牆上有認領紀錄的人，這題改為選填
+          required: (a, r, ctx) => !hasHelps(a, r, ctx),
         },
         {
           id: 'invite_help',
           type: 'multi',
           label: '邀約時，你需要哪些協助？（可複選）',
-          options: ['開口的話術', '怎麼介紹 BNI', '有人陪我去喝咖啡', '目前不需要協助', '其他'],
+          options: ['開口邀約', '怎麼介紹 BNI', '有人陪我去喝咖啡', '目前不需要協助', '其他'],
           required: true,
         },
         {

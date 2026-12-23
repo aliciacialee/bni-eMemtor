@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 const RATING_HINT = { 1: '很不滿意', 5: '非常滿意' }
@@ -36,7 +36,7 @@ function Rating({ value, onChange, name }) {
   )
 }
 
-function Choice({ type, options, value, onChange, name }) {
+function Choice({ type, options, value, onChange, name, wide = false }) {
   const multi = type === 'multi'
   const selected = multi ? value || [] : value
   function toggle(opt) {
@@ -44,7 +44,7 @@ function Choice({ type, options, value, onChange, name }) {
     onChange(selected.includes(opt) ? selected.filter((o) => o !== opt) : [...selected, opt])
   }
   return (
-    <div className={`grid gap-2 ${multi ? 'grid-cols-2' : 'grid-cols-1'}`}>
+    <div className={`grid gap-2 ${multi && !wide ? 'grid-cols-2' : 'grid-cols-1'}`}>
       {options.map((opt) => {
         const on = multi ? selected.includes(opt) : selected === opt
         return (
@@ -80,6 +80,25 @@ export default function Survey({ survey }) {
   const [status, setStatus] = useState('idle') // idle | sending | done | error
   const [errorMsg, setErrorMsg] = useState('')
 
+  // 選項要依填答者即時讀取的題目（type: 'linked'），例如許願牆上自己認領過的項目
+  const [linked, setLinked] = useState({})
+  useEffect(() => {
+    const qs = survey.sections.flatMap((s) => s.questions).filter((q) => q.type === 'linked')
+    if (!respondent || !qs.length) {
+      setLinked({})
+      return
+    }
+    let alive = true
+    Promise.all(qs.map(async (q) => [q.id, await q.loadOptions(respondent).catch(() => [])])).then((pairs) => {
+      if (alive) setLinked(Object.fromEntries(pairs))
+    })
+    return () => {
+      alive = false
+    }
+  }, [respondent, survey])
+  const ctx = { linked }
+  const isRequired = (q) => (typeof q.required === 'function' ? q.required(answers, respondent, ctx) : q.required)
+
   function setAnswer(id, v) {
     setAnswers((a) => ({ ...a, [id]: v }))
     setMissing((m) => m.filter((x) => x !== id))
@@ -87,8 +106,11 @@ export default function Survey({ survey }) {
 
   // 依填答者與已填答案，決定要顯示哪些區塊與題目
   const visibleSections = survey.sections
-    .filter((sec) => !sec.showIf || sec.showIf(answers, respondent))
-    .map((sec) => ({ ...sec, questions: sec.questions.filter((q) => !q.showIf || q.showIf(answers, respondent)) }))
+    .filter((sec) => !sec.showIf || sec.showIf(answers, respondent, ctx))
+    .map((sec) => ({
+      ...sec,
+      questions: sec.questions.filter((q) => !q.showIf || q.showIf(answers, respondent, ctx)),
+    }))
   const visibleQuestions = visibleSections.flatMap((s) => s.questions)
   const industry = survey.industries?.[respondent]
 
@@ -97,7 +119,7 @@ export default function Survey({ survey }) {
     const miss = []
     if (!respondent) miss.push('respondent')
     for (const q of visibleQuestions) {
-      if (q.required && isEmpty(answers[q.id])) miss.push(q.id)
+      if (isRequired(q) && isEmpty(answers[q.id])) miss.push(q.id)
     }
     if (miss.length) {
       setMissing(miss)
@@ -203,10 +225,21 @@ export default function Survey({ survey }) {
                   className={`rounded-xl bg-white p-5 shadow-sm ${isMissing ? 'ring-2 ring-red-400' : ''}`}
                 >
                   <p className="mb-3 font-semibold leading-relaxed text-[#0F1B2D]">
-                    {n}. {q.label} {q.required && <span className="text-red-500">*</span>}
+                    {n}. {q.label} {isRequired(q) && <span className="text-red-500">*</span>}
                   </p>
                   {q.type === 'rating' && (
                     <Rating name={q.id} value={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} />
+                  )}
+                  {q.hint && <p className="-mt-2 mb-3 text-sm text-slate-500">{q.hint}</p>}
+                  {q.type === 'linked' && (
+                    <Choice
+                      name={q.id}
+                      type="multi"
+                      wide
+                      options={linked[q.id] || []}
+                      value={answers[q.id]}
+                      onChange={(v) => setAnswer(q.id, v)}
+                    />
                   )}
                   {(q.type === 'single' || q.type === 'multi') && (
                     <Choice
