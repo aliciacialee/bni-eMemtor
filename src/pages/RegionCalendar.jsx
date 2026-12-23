@@ -12,6 +12,7 @@ const CATS = [
   { key: '區域培訓', chip: 'bg-sky-50 border-sky-400 text-sky-900', dot: 'bg-sky-400', pill: 'bg-sky-100 text-sky-700' },
   { key: '會議', chip: 'bg-slate-50 border-slate-400 text-slate-900', dot: 'bg-slate-400', pill: 'bg-slate-200 text-slate-700' },
   { key: '大型活動', chip: 'bg-rose-50 border-rose-500 text-rose-900', dot: 'bg-rose-500', pill: 'bg-rose-100 text-rose-700' },
+  { key: '海外年會', chip: 'bg-amber-300 border-amber-600 text-amber-950 ring-1 ring-amber-500', dot: 'bg-amber-500', pill: 'bg-amber-100 text-amber-800' },
 ]
 const catOf = k => CATS.find(c => c.key === k) || CATS[2]
 
@@ -76,6 +77,8 @@ export default function RegionCalendar({ embedded = false }) {
   }, [])
 
   const now = today()
+  // 海外年會與區域年會（Linkup Linkou），放在頁面上方一覽
+  const overseas = events.filter(e => e.category === '海外年會' || (e.title || '').includes('Linkup'))
   const thisMonday = mondayOf(now)
 
   const filtered = useMemo(
@@ -175,6 +178,35 @@ export default function RegionCalendar({ embedded = false }) {
                 <div className="text-xs text-gray-400">場活動</div>
               </div>
             </div>
+
+            {/* 2027 海外年會一覽：不用往下滑就看得到 */}
+            {overseas.length > 0 && (
+              <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="text-sm font-bold text-amber-900">2027 海外年會</div>
+                  <button
+                    onClick={() => setCat(cat === '海外年會' ? 'all' : '海外年會')}
+                    className="text-xs font-semibold text-amber-800 underline"
+                  >
+                    {cat === '海外年會' ? '顯示全部活動' : '只看海外年會'}
+                  </button>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {overseas.map(e => (
+                    <div
+                      key={e.id}
+                      className={`rounded-lg px-3 py-2 ${e.category === '海外年會' ? 'bg-amber-300 text-amber-950' : 'bg-rose-500 text-white'}`}
+                    >
+                      <div className="text-sm font-bold leading-tight">{e.title}</div>
+                      <div className="text-xs opacity-90">
+                        {md(e.start_date)}{e.end_date !== e.start_date && `–${md(e.end_date)}`}
+                        {e.location && `・${e.location}`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* 篩選與圖例 */}
             <div className="flex flex-wrap items-center gap-2">
