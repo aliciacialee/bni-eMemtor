@@ -69,6 +69,44 @@ function NameSelect({ id, board, value, onChange }) {
   )
 }
 
+
+/* ---------- 誰是隊友？五力找隊友 ---------- */
+const FIVE = [
+  { key: 'top', dir: '上', zh: '同事', en: 'Team Members', desc: '公司夥伴、合夥人、前同事', pos: 'sm:col-start-2 sm:row-start-1' },
+  { key: 'left', dir: '左', zh: '供應商', en: 'Suppliers', desc: '你的上游廠商與合作廠商', pos: 'sm:col-start-1 sm:row-start-2' },
+  { key: 'center', dir: '中', zh: 'BNI 會員', en: 'BNI Members', desc: '其他分會跟你同專業別的人', pos: 'sm:col-start-2 sm:row-start-2' },
+  { key: 'right', dir: '右', zh: '生活圈', en: 'Networking', desc: '社團、同好、校友、家長圈', pos: 'sm:col-start-3 sm:row-start-2' },
+  { key: 'bottom', dir: '下', zh: '客戶', en: 'Customers', desc: '滿意的老客戶，最願意幫你介紹', pos: 'sm:col-start-2 sm:row-start-3' },
+]
+
+function FiveForces() {
+  return (
+    <section className="mt-10 rounded-2xl bg-[#0F1B2D] p-6 text-[#F5F1E8] sm:p-8">
+      <p className="text-xs font-medium tracking-[0.3em] text-[#C9A45C]">找隊友的方向</p>
+      <h2 className="mt-1 text-xl font-black sm:text-2xl">誰是隊友？從哪裡找？</h2>
+      <p className="mt-1 text-sm text-[#B9C2D0]">從這五個方向想一想，你需要哪一種隊友。</p>
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:grid-rows-3">
+        {FIVE.map((f) => {
+          const center = f.key === 'center'
+          return (
+            <div
+              key={f.key}
+              className={`${f.pos} ${center ? 'order-first bg-[#C9A45C] text-[#0F1B2D] sm:order-none' : 'border border-[#2C3D57] bg-[#17263D]'} rounded-xl p-4`}
+            >
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className={`text-xs font-bold ${center ? 'text-[#0F1B2D]' : 'text-[#C9A45C]'}`}>{f.dir}</span>
+                <span className="text-lg font-black">{f.zh}</span>
+                <span className={`text-xs ${center ? 'text-[#2A3445]' : 'text-[#B9C2D0]'}`}>{f.en}</span>
+              </p>
+              <p className="mt-1 text-sm leading-relaxed">{f.desc}</p>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 /* ---------- 許願頁 ---------- */
 export function WishSubmit({ board }) {
   const [name, setName] = useState(loadName)
@@ -162,6 +200,7 @@ export function WishSubmit({ board }) {
             </p>
           </form>
         )}
+        <FiveForces />
       </main>
     </div>
   )
@@ -307,6 +346,7 @@ export function WishWall({ board }) {
             )
           })}
         </div>
+        <FiveForces />
       </main>
     </div>
   )
