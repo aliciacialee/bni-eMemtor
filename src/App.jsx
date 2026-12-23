@@ -167,6 +167,7 @@ export default function App() {
         <Route path="/region/input" element={<RegionStats />} />
         <Route path="/region/members" element={<RegionMembers />} />
         <Route path="/region/calendar" element={<RegionCalendar />} />
+        <Route path="/share/calendar" element={<RegionCalendar shared />} />
         <Route
           path="*"
           element={

@@ -60,7 +60,8 @@ function Chip({ seg, compact }) {
 }
 
 // embedded：放在新太洋管理工具的導覽列底下（/calendar），不另外畫頁首
-export default function RegionCalendar({ embedded = false }) {
+// shared：給外部分享用的獨立頁（/share/calendar），不放任何連結、選單或頁尾
+export default function RegionCalendar({ embedded = false, shared = false }) {
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -143,9 +144,11 @@ export default function RegionCalendar({ embedded = false }) {
             <div className="text-xl font-bold tracking-wide">區域行事曆</div>
             <div className="text-xs text-slate-300">2027 AVCA 區｜若有微調以即時公告為主</div>
           </div>
-          <Link to="/region" className="ml-auto shrink-0 whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/20">
-            ← Dashboard
-          </Link>
+          {!shared && (
+            <Link to="/region" className="ml-auto shrink-0 whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/20">
+              ← Dashboard
+            </Link>
+          )}
         </div>
       </header>
       )}
@@ -346,7 +349,7 @@ export default function RegionCalendar({ embedded = false }) {
           </>
         )}
       </main>
-      {!embedded && <RegionFooter />}
+      {!embedded && !shared && <RegionFooter />}
     </div>
   )
 }
