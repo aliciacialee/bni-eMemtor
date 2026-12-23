@@ -73,7 +73,7 @@ function NameSelect({ id, board, value, onChange }) {
 /* ---------- 誰是隊友？五力找隊友 ---------- */
 const FIVE = [
   { key: 'top', dir: '上', zh: '同事', en: 'Team Members', desc: '公司夥伴、合夥人、前同事', pos: 'sm:col-start-2 sm:row-start-1' },
-  { key: 'left', dir: '左', zh: '供應商', en: 'Suppliers', desc: '你的上游廠商與合作廠商', pos: 'sm:col-start-1 sm:row-start-2' },
+  { key: 'left', dir: '左', zh: '供應商', en: 'Suppliers', desc: '你的上下游廠商與合作廠商', pos: 'sm:col-start-1 sm:row-start-2' },
   { key: 'center', dir: '中', zh: 'BNI 會員', en: 'BNI Members', desc: '其他分會跟你同專業別的人', pos: 'sm:col-start-2 sm:row-start-2' },
   { key: 'right', dir: '右', zh: '生活圈', en: 'Networking', desc: '社團、同好、校友、家長圈', pos: 'sm:col-start-3 sm:row-start-2' },
   { key: 'bottom', dir: '下', zh: '客戶', en: 'Customers', desc: '滿意的老客戶，最願意幫你介紹', pos: 'sm:col-start-2 sm:row-start-3' },
