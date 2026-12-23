@@ -245,8 +245,11 @@ export function WishSubmit({ board }) {
             </p>
           </form>
         )}
-        <FiveForces />
       </main>
+      <div className="mx-auto max-w-7xl px-5 pb-12">
+        <FiveForces />
+        <ChainTable />
+      </div>
     </div>
   )
 }
