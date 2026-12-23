@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import RegionFooter from '../components/RegionFooter'
 import { supabase } from '../lib/supabase'
 import { today, addDays, daysBetween } from '../lib/region'
 
@@ -345,6 +346,7 @@ export default function RegionCalendar({ embedded = false }) {
           </>
         )}
       </main>
+      {!embedded && <RegionFooter />}
     </div>
   )
 }

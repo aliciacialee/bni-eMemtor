@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import RegionFooter from '../components/RegionFooter'
 import { supabase } from '../lib/supabase'
 import { FIELDS, EMPTY, today, addDays, shortDate, sum, latestOnOrBefore, launchLabel, Delta, ChapterName } from '../lib/region'
 
@@ -362,6 +363,7 @@ function Shell({ children }) {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-5">{children}</main>
+      <RegionFooter />
     </div>
   )
 }

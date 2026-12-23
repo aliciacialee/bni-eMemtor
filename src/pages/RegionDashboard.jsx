@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import RegionFooter from '../components/RegionFooter'
 import { supabase } from '../lib/supabase'
 import { FIELDS, EMPTY, today, addDays, daysBetween, shortDate, sum, latestOnOrBefore, launchLabel, ChapterName } from '../lib/region'
 
@@ -172,9 +173,6 @@ export default function RegionDashboard() {
             <Link to="/region/calendar" className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20">
               行事曆
             </Link>
-            <Link to="/region/members" className="whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20">
-              會員名單
-            </Link>
             <Link to="/region/input" className="whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-100">
               填寫數字
             </Link>
@@ -279,6 +277,7 @@ export default function RegionDashboard() {
           </>
         )}
       </main>
+      <RegionFooter />
     </div>
   )
 }
