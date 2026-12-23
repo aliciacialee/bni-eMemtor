@@ -33,15 +33,95 @@ function isoWeek(monday) {
   return { year: thu.getFullYear(), week: Math.ceil(((thu - jan1) / 86400000 + 1) / 7) }
 }
 
+
+// ---- 加入行事曆：Google 日曆連結與 .ics 檔 ----
+const ymd = d => d.replaceAll('-', '')
+// 從 time_text（例：09:00-12:00、14:00-17:00）取最早開始與最晚結束
+function timeRange(text) {
+  const parts = (text || '').match(/\d{1,2}:\d{2}/g)
+  if (!parts || parts.length < 2) return null
+  const pad = t => t.padStart(5, '0').replace(':', '') + '00'
+  return { start: pad(parts[0]), end: pad(parts[parts.length - 1]) }
+}
+// 單日且有時間 → 定時活動；否則 → 整天活動
+function eventDates(e) {
+  const tr = timeRange(e.time_text)
+  if (tr && e.start_date === e.end_date) return { timed: true, start: `${ymd(e.start_date)}T${tr.start}`, end: `${ymd(e.end_date)}T${tr.end}` }
+  return { timed: false, start: ymd(e.start_date), end: ymd(addDays(e.end_date, 1)) }
+}
+const detailsOf = e => [e.time_text && `時間：${e.time_text}`, e.note, '來源：AVCA 區域行事曆'].filter(Boolean).join('\n')
+function googleUrl(e) {
+  const d = eventDates(e)
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: `${d.start}/${d.end}`, details: detailsOf(e) })
+  if (e.location) p.set('location', e.location)
+  if (d.timed) p.set('ctz', 'Asia/Taipei')
+  return `https://calendar.google.com/calendar/render?${p.toString()}`
+}
+function downloadIcs(e) {
+  const d = eventDates(e)
+  const esc = t => (t || '').replace(/[\\,;]/g, m => '\\' + m).replace(/\n/g, '\\n')
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AVCA//Region Calendar//ZH', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:${e.id}@avca-region`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+    d.timed ? `DTSTART;TZID=Asia/Taipei:${d.start}` : `DTSTART;VALUE=DATE:${d.start}`,
+    d.timed ? `DTEND;TZID=Asia/Taipei:${d.end}` : `DTEND;VALUE=DATE:${d.end}`,
+    `SUMMARY:${esc(e.title)}`,
+    e.location ? `LOCATION:${esc(e.location)}` : null,
+    `DESCRIPTION:${esc(detailsOf(e))}`,
+    'END:VEVENT', 'END:VCALENDAR',
+  ].filter(Boolean)
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${e.title.replace(/[\\/:*?"<>|★]/g, '').trim() || 'event'}.ics`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function EventDetail({ e, onClose }) {
+  const c = catOf(e.category)
+  const days = daysBetween(e.start_date, e.end_date) + 1
+  const wd = d => WEEK[(new Date(d + 'T00:00:00').getDay() + 6) % 7]
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={e.title} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" onClick={ev => ev.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <span className={`mt-1 rounded-full px-2 py-0.5 text-xs font-medium ${c.pill}`}>{e.category || '活動'}</span>
+          <button type="button" onClick={onClose} aria-label="關閉" className="ml-auto rounded-lg px-2 text-xl leading-none text-gray-400 hover:text-gray-700">×</button>
+        </div>
+        <h2 className="mt-2 text-xl font-bold text-gray-900">{e.title}</h2>
+        <dl className="mt-3 space-y-1.5 text-sm text-gray-700">
+          <div className="flex gap-2"><dt className="w-10 shrink-0 text-gray-400">日期</dt><dd>{md(e.start_date)}（{wd(e.start_date)}）{days > 1 && `– ${md(e.end_date)}（${wd(e.end_date)}）・${days} 天`}</dd></div>
+          {e.time_text && <div className="flex gap-2"><dt className="w-10 shrink-0 text-gray-400">時間</dt><dd>{e.time_text}</dd></div>}
+          {e.location && <div className="flex gap-2"><dt className="w-10 shrink-0 text-gray-400">地點</dt><dd>{e.location}</dd></div>}
+          {e.note && <div className="flex gap-2"><dt className="w-10 shrink-0 text-gray-400">備註</dt><dd>{e.note}</dd></div>}
+        </dl>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <a href={googleUrl(e)} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center rounded-lg bg-slate-800 text-sm font-semibold text-white hover:bg-slate-700">
+            加到 Google 日曆
+          </a>
+          <button type="button" onClick={() => downloadIcs(e)} className="h-11 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            加到 iPhone／Outlook
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // 一個活動在這一週的區段（多日活動合併成一條，跨週時在下一週接續）
-function Chip({ seg, compact }) {
+function Chip({ seg, compact, onOpen }) {
   const { e, cont, more } = seg
   const c = catOf(e.category)
   const days = daysBetween(e.start_date, e.end_date) + 1
   const firstTime = (e.time_text || '').split('、')[0]
   return (
-    <div
-      className={`h-full rounded-md border-l-4 px-2 py-1 ${c.chip} ${cont ? 'rounded-l-none border-l-0 border-dashed' : ''} ${more ? 'rounded-r-none' : ''}`}
+    <button
+      type="button"
+      onClick={() => onOpen?.(e)}
+      className={`block h-full w-full cursor-pointer text-left hover:brightness-95 rounded-md border-l-4 px-2 py-1 ${c.chip} ${cont ? 'rounded-l-none border-l-0 border-dashed' : ''} ${more ? 'rounded-r-none' : ''}`}
       title={[e.title, days > 1 ? `${md(e.start_date)}–${md(e.end_date)}` : '', e.time_text, e.location, e.note].filter(Boolean).join('｜')}
     >
       <div className={`truncate font-semibold leading-tight ${compact ? 'text-xs' : 'text-sm'}`}>
@@ -55,7 +135,7 @@ function Chip({ seg, compact }) {
         {e.location && `・${e.location}`}
       </div>
       {!compact && e.note && <div className="text-[11px] leading-tight opacity-70">{e.note}</div>}
-    </div>
+    </button>
   )
 }
 
@@ -68,15 +148,17 @@ export default function RegionCalendar({ embedded = false, shared = false }) {
   const [cat, setCat] = useState('all')
   const [showPast, setShowPast] = useState(false)
   const [q, setQ] = useState('')
+  const [selected, setSelected] = useState(null)
 
   useEffect(() => {
     ;(async () => {
       const { data, error } = await supabase.from('region_events').select('*').order('start_date').order('time_text')
       if (error) setError(error.message)
-      setEvents(data || [])
+      // 分享版不顯示內部的董事會議
+      setEvents((data || []).filter(e => !(shared && (e.title || '').includes('董事會議'))))
       setLoading(false)
     })()
-  }, [])
+  }, [shared])
 
   const now = today()
   // 海外年會與區域年會（Linkup Linkou），放在頁面上方一覽
@@ -197,16 +279,18 @@ export default function RegionCalendar({ embedded = false, shared = false }) {
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {overseas.map(e => (
-                    <div
+                    <button
+                      type="button"
                       key={e.id}
-                      className={`rounded-md border-l-4 px-3 py-2 ${catOf(e.category).chip}`}
+                      onClick={() => setSelected(e)}
+                      className={`rounded-md border-l-4 px-3 py-2 text-left hover:brightness-95 ${catOf(e.category).chip}`}
                     >
                       <div className="text-sm font-bold leading-tight">{e.title}</div>
                       <div className="text-xs opacity-80">
                         {md(e.start_date)}{e.end_date !== e.start_date && `–${md(e.end_date)}`}
                         {e.location && `・${e.location}`}
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -303,7 +387,7 @@ export default function RegionCalendar({ embedded = false, shared = false }) {
                           className={`px-0.5 py-0.5 ${sg.to < now ? 'opacity-50' : ''}`}
                           style={{ gridColumn: `${sg.col + 2} / span ${sg.span}`, gridRow: sg.lane + 2 }}
                         >
-                          <Chip seg={sg} compact />
+                          <Chip seg={sg} compact onOpen={setSelected} />
                         </div>
                       ))}
                     </div>
@@ -336,7 +420,7 @@ export default function RegionCalendar({ embedded = false, shared = false }) {
                               </div>
                             </div>
                             <div className="min-w-0 flex-1">
-                              <Chip seg={sg} />
+                              <Chip seg={sg} onOpen={setSelected} />
                             </div>
                           </div>
                         )
@@ -349,6 +433,7 @@ export default function RegionCalendar({ embedded = false, shared = false }) {
           </>
         )}
       </main>
+      {selected && <EventDetail e={selected} onClose={() => setSelected(null)} />}
       {!embedded && !shared && <RegionFooter />}
     </div>
   )
