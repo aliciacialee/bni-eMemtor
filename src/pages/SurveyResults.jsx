@@ -112,7 +112,21 @@ export default function SurveyResults({ survey }) {
                     </div>
                   )}
 
-                  {q.type === 'text' && (
+                  {q.type === 'confirm' && (
+                    <div className="space-y-2 text-sm text-slate-700">
+                      {q.statements.map((st) => {
+                        const who = rows.filter((r) => (r.answers?.[q.id] || []).includes(st)).map((r) => r.respondent)
+                        return (
+                          <p key={st}>
+                            <span className="font-semibold">{st}</span>
+                            <br />
+                            已勾選 <span className="text-xl font-black text-[#8A6A2E]">{who.length}</span> 人：{who.join('、') || '—'}
+                          </p>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {(q.type === 'text' || q.type === 'linked') && (
                     <ul className="space-y-2 text-sm text-slate-700">
                       {rows
                         .filter((r) => r.answers?.[q.id])
@@ -122,7 +136,9 @@ export default function SurveyResults({ survey }) {
                               {r.respondent}
                               {r.answers.industry && `（${r.answers.industry}）`}
                             </span>
-                            <span className="whitespace-pre-line">{r.answers[q.id]}</span>
+                            <span className="whitespace-pre-line">
+                              {Array.isArray(r.answers[q.id]) ? r.answers[q.id].join('\n') : r.answers[q.id]}
+                            </span>
                           </li>
                         ))}
                       {!vals.length && <li className="text-slate-400">尚無回覆</li>}
