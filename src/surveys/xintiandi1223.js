@@ -109,7 +109,10 @@ export const survey = {
           id: 'dna_commit',
           type: 'confirm',
           label: '我的承諾',
-          statement: '我會在 2 天內主動和 DnA 團隊預約線上討論，一起規劃我的邀約行動。',
+          statements: [
+            '我會在 2 天內主動和 DnA 團隊預約線上討論，一起規劃我的邀約行動。',
+            '我會找 DnA 一起討論，設計我的 30 秒自我介紹及會員簡報。',
+          ],
           required: true,
           showIf: isMember,
         },

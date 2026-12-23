@@ -83,7 +83,7 @@ export default function SurveyResults({ survey }) {
               const vals = rows.map((r) => r.answers?.[q.id]).filter((v) => v !== undefined && v !== '')
               return (
                 <section key={q.id} className="rounded-xl bg-white p-5 shadow-sm">
-                  <h2 className="mb-3 font-bold leading-relaxed text-[#0F1B2D]">{q.statement || q.label}</h2>
+                  <h2 className="mb-3 font-bold leading-relaxed text-[#0F1B2D]">{q.label}</h2>
 
                   {q.type === 'rating' && (
                     <>
@@ -113,10 +113,18 @@ export default function SurveyResults({ survey }) {
                   )}
 
                   {q.type === 'confirm' && (
-                    <p className="text-sm text-slate-700">
-                      已勾選 <span className="text-2xl font-black text-[#8A6A2E]">{vals.filter((v) => v === true).length}</span> 人：
-                      {rows.filter((r) => r.answers?.[q.id] === true).map((r) => r.respondent).join('、') || '—'}
-                    </p>
+                    <div className="space-y-2 text-sm text-slate-700">
+                      {q.statements.map((st) => {
+                        const who = rows.filter((r) => (r.answers?.[q.id] || []).includes(st)).map((r) => r.respondent)
+                        return (
+                          <p key={st}>
+                            <span className="font-semibold">{st}</span>
+                            <br />
+                            已勾選 <span className="text-xl font-black text-[#8A6A2E]">{who.length}</span> 人：{who.join('、') || '—'}
+                          </p>
+                        )
+                      })}
+                    </div>
                   )}
                   {(q.type === 'text' || q.type === 'linked') && (
                     <ul className="space-y-2 text-sm text-slate-700">

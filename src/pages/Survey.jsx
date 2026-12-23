@@ -119,7 +119,7 @@ export default function Survey({ survey }) {
     const miss = []
     if (!respondent) miss.push('respondent')
     for (const q of visibleQuestions) {
-      if (isRequired(q) && (q.type === 'confirm' ? answers[q.id] !== true : isEmpty(answers[q.id]))) miss.push(q.id)
+      if (isRequired(q) && (q.type === 'confirm' ? (answers[q.id] || []).length !== q.statements.length : isEmpty(answers[q.id]))) miss.push(q.id)
     }
     if (miss.length) {
       setMissing(miss)
@@ -232,19 +232,30 @@ export default function Survey({ survey }) {
                   )}
                   {q.hint && <p className="-mt-2 mb-3 text-sm text-slate-500">{q.hint}</p>}
                   {q.type === 'confirm' && (
-                    <label
-                      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border-2 px-4 py-3 text-[#0F1B2D] ${
-                        answers[q.id] ? 'border-[#C9A45C] bg-[#FBF5E8]' : 'border-slate-300 bg-white'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={answers[q.id] === true}
-                        onChange={(e) => setAnswer(q.id, e.target.checked)}
-                        className="mt-1 h-5 w-5 shrink-0 accent-[#C9A45C]"
-                      />
-                      <span className="font-semibold leading-relaxed">{q.statement}</span>
-                    </label>
+                    <div className="space-y-2">
+                      {q.statements.map((st) => {
+                        const checked = (answers[q.id] || []).includes(st)
+                        return (
+                          <label
+                            key={st}
+                            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border-2 px-4 py-3 text-[#0F1B2D] ${
+                              checked ? 'border-[#C9A45C] bg-[#FBF5E8]' : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                const cur = answers[q.id] || []
+                                setAnswer(q.id, checked ? cur.filter((x) => x !== st) : [...cur, st])
+                              }}
+                              className="mt-1 h-5 w-5 shrink-0 accent-[#C9A45C]"
+                            />
+                            <span className="font-semibold leading-relaxed">{st}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
                   )}
                   {q.type === 'linked' && (
                     <Choice
@@ -275,7 +286,9 @@ export default function Survey({ survey }) {
                       placeholder={q.placeholder || '想到什麼都可以寫'}
                     />
                   )}
-                  {isMissing && <p className="mt-2 text-sm text-red-500">這題必填</p>}
+                  {isMissing && (
+                    <p className="mt-2 text-sm text-red-500">{q.type === 'confirm' ? '請勾選全部承諾才能送出' : '這題必填'}</p>
+                  )}
                 </section>
               )
             })}
