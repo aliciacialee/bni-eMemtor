@@ -12,6 +12,7 @@ const CATS = [
   { key: '區域培訓', chip: 'bg-sky-50 border-sky-400 text-sky-900', dot: 'bg-sky-400', pill: 'bg-sky-100 text-sky-700' },
   { key: '會議', chip: 'bg-slate-50 border-slate-400 text-slate-900', dot: 'bg-slate-400', pill: 'bg-slate-200 text-slate-700' },
   { key: '大型活動', chip: 'bg-rose-50 border-rose-500 text-rose-900', dot: 'bg-rose-500', pill: 'bg-rose-100 text-rose-700' },
+  { key: '海外年會', chip: 'bg-amber-50 border-amber-500 text-amber-900', dot: 'bg-amber-500', pill: 'bg-amber-100 text-amber-800' },
 ]
 const catOf = k => CATS.find(c => c.key === k) || CATS[2]
 
