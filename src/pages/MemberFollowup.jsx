@@ -19,25 +19,17 @@ const STATUS_STYLE = {
 }
 const OWNER = '__owner__'
 const TODO = '__todo__:'
-// 12/23 線上交流後約定的待辦（會員與 DnA 各自要做的事）
-const TODOS = {
-  會員: [
-    { key: 'm-survey', text: '12/25（五）前填完 12/23 問卷，寫下 30 秒自我介紹草稿', auto: (i) => Boolean(i.resp) },
-    { key: 'm-book', text: '送出問卷後 2 天內，主動找 DnA 預約線上討論邀約行動' },
-    { key: 'm-intro', text: '和 DnA 一起設計 30 秒自我介紹及會員簡報' },
-    { key: 'm-invite', text: '這週邀一位想要的隊友' },
-    { key: 'm-1229', text: '12/29（二）06:30 早起練習會，用新的自我介紹上場' },
-    { key: 'm-0126', text: '1/26（二）06:30 正式啟動，帶著邀約的隊友出席' },
-  ],
-  DnA: [
-    { key: 'd-check', text: '確認會員已填問卷，未填就提醒' , auto: (i) => Boolean(i.resp) },
-    { key: 'd-meet', text: '依問卷內容約會員討論，精煉 30 秒自我介紹' },
-    { key: 'd-deck', text: '陪會員設計會員簡報' },
-    { key: 'd-track', text: '每週更新邀約名單的狀態' },
-    { key: 'd-coffee', text: '會員需要時，陪同第一次咖啡會議' },
-  ],
-}
-const ALL_TODOS = [...TODOS.會員, ...TODOS.DnA]
+// 會員與 DnA 共同待辦：雙方都確認完成，這一項才算完成
+const SIDES = ['會員', 'DnA']
+const ALL_TODOS = [
+  { key: 'survey', text: '12/25（五）前填完 12/23 問卷，寫下 30 秒自我介紹草稿', auto: { 會員: (i) => Boolean(i.resp) } },
+  { key: 'strategy', text: '會員與 DnA 一起討論邀約策略：邀誰、怎麼開口、誰陪同（問卷送出後 2 天內約好）' },
+  { key: 'intro', text: '一起精煉 30 秒自我介紹及會員簡報' },
+  { key: 'invite', text: '這週邀一位想要的隊友（需要時 DnA 陪同第一次咖啡會議）' },
+  { key: 'track', text: '每週一起更新邀約名單的狀態' },
+  { key: '1229', text: '12/29（二）07:00 早起練習會，用新的自我介紹上場' },
+  { key: '0126', text: '1/26（二）06:30 正式啟動，帶著邀約的隊友出席' },
+]
 const AUTHOR_KEY = 'followup-author'
 
 const get = (answers, id) => (answers || []).find((a) => a.id === id)?.answer
@@ -108,11 +100,15 @@ function memberInfo(name, data) {
   const latest = (item) => [...notes].reverse().find((n) => n.item === item && n.status)
   const owner = [...notes].reverse().find((n) => n.item === OWNER)?.note || ''
   const base = { resp }
-  const todo = (t) => {
-    const last = [...notes].reverse().find((n) => n.item === TODO + t.key)
+  const side = (t, who) => {
+    const last = [...notes].reverse().find((n) => n.item === `${TODO}${t.key}:${who}`)
     if (last) return { done: last.status === '完成', by: last.author, at: last.created_at, manual: true }
-    if (t.auto?.(base)) return { done: true, auto: true }
+    if (t.auto?.[who]?.(base)) return { done: true, auto: true }
     return { done: false }
+  }
+  const todo = (t) => {
+    const sides = Object.fromEntries(SIDES.map((w) => [w, side(t, w)]))
+    return { sides, done: SIDES.every((w) => sides[w].done) }
   }
   const todoDone = ALL_TODOS.filter((t) => todo(t).done).length
   return { resp, a, myWishes, items, notes, latest, owner, todo, todoDone }
@@ -274,14 +270,14 @@ export function MemberFollowupPage() {
     reload()
   }
 
-  async function toggleTodo(t, done) {
+  async function toggleTodo(t, who, done) {
     if (!author) {
       alertMsg('請先在頁面上方選擇你是哪位 DnA')
       return
     }
     await supabase
       .from('member_followups')
-      .insert({ chapter: CHAPTER, member: name, item: TODO + t.key, status: done ? '完成' : '未完成', author })
+      .insert({ chapter: CHAPTER, member: name, item: `${TODO}${t.key}:${who}`, status: done ? '完成' : '未完成', author })
     reload()
   }
   const [msg, alertMsg] = useState('')
@@ -400,39 +396,46 @@ export function MemberFollowupPage() {
               完成 {info.todoDone}/{ALL_TODOS.length}
             </span>
           </div>
-          <div className="mt-3 grid gap-5 md:grid-cols-2">
-            {Object.entries(TODOS).map(([who, list]) => (
-              <div key={who}>
-                <div className="mb-2 text-xs font-semibold tracking-wider text-gray-400">{who === '會員' ? `${name} 要做的` : 'DnA 要做的'}</div>
-                <ul className="space-y-2">
-                  {list.map((t) => {
-                    const st = info.todo(t)
-                    return (
-                      <li key={t.key}>
-                        <label className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 ${st.done ? 'border-emerald-200 bg-emerald-50' : 'border-gray-200'}`}>
+          <p className="mt-1 text-xs text-gray-500">每一項由會員和 DnA 各自確認，兩邊都勾了才算完成。</p>
+          <ul className="mt-3 space-y-2">
+            {ALL_TODOS.map((t, idx) => {
+              const st = info.todo(t)
+              return (
+                <li
+                  key={t.key}
+                  className={`flex flex-col gap-2 rounded-lg border px-3 py-2.5 sm:flex-row sm:items-center ${st.done ? 'border-emerald-200 bg-emerald-50' : 'border-gray-200'}`}
+                >
+                  <span className="flex flex-1 items-start gap-2">
+                    <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${st.done ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                      {st.done ? '✓' : idx + 1}
+                    </span>
+                    <span className={`text-sm ${st.done ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{t.text}</span>
+                  </span>
+                  <span className="flex shrink-0 gap-2 pl-7 sm:pl-0">
+                    {SIDES.map((who) => {
+                      const sd = st.sides[who]
+                      return (
+                        <label
+                          key={who}
+                          title={sd.manual ? `${sd.by || '—'}・${fmt(sd.at)}` : sd.auto ? '問卷已送出，自動確認' : ''}
+                          className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${sd.done ? 'border-emerald-300 bg-white text-emerald-700' : 'border-gray-200 bg-white text-gray-500'}`}
+                        >
                           <input
                             type="checkbox"
-                            checked={st.done}
-                            onChange={(e) => toggleTodo(t, e.target.checked)}
-                            className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+                            checked={sd.done}
+                            onChange={(e) => toggleTodo(t, who, e.target.checked)}
+                            className="h-3.5 w-3.5 accent-emerald-600"
                           />
-                          <span className="flex-1">
-                            <span className={`text-sm ${st.done ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{t.text}</span>
-                            {st.manual && (
-                              <span className="block text-xs text-gray-400">
-                                {st.by || '—'}・{fmt(st.at)}
-                              </span>
-                            )}
-                            {st.auto && <span className="block text-xs text-gray-400">已自動確認（問卷已送出）</span>}
-                          </span>
+                          {who === '會員' ? name : 'DnA'}確認
+                          {sd.manual && <span className="text-gray-400">{fmt(sd.at).split(' ')[0]}</span>}
                         </label>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
+                      )
+                    })}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
         </section>
 
         {/* 名單 */}
