@@ -26,3 +26,18 @@ create policy "anyone can read"
   on survey_responses for select
   to anon, authenticated
   using (true);
+
+-- =============================================
+-- 會員追蹤紀錄（DnA 追蹤每位會員的邀約名單）
+-- 已於 2026-12-24 建立；只開放新增與讀取
+-- =============================================
+create table if not exists member_followups (
+  id uuid primary key default gen_random_uuid(),
+  chapter text not null default '新天地',
+  member text not null,
+  item text,          -- 名單項目；null = 整體紀錄；'__owner__' = 負責 DnA
+  status text,
+  note text,
+  author text,
+  created_at timestamptz not null default now()
+);

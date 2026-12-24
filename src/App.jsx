@@ -13,6 +13,7 @@ import SurveyResults from './pages/SurveyResults'
 import { survey as survey1216 } from './surveys/xintiandi1216'
 import { survey as survey1223 } from './surveys/xintiandi1223'
 import { WishSubmit, WishWall } from './pages/Wish'
+import { MemberFollowupIndex, MemberFollowupPage } from './pages/MemberFollowup'
 import { wishBoard as wish1223 } from './wishes/xintiandi1223'
 import RegionStats from './pages/RegionStats'
 import RegionDashboard from './pages/RegionDashboard'
@@ -162,6 +163,8 @@ export default function App() {
         <Route path="/survey/xintiandi-1223/results" element={<SurveyResults survey={survey1223} />} />
         <Route path="/wish/xintiandi-1223" element={<WishSubmit board={wish1223} />} />
         <Route path="/wish/xintiandi-1223/wall" element={<WishWall board={wish1223} />} />
+        <Route path="/xintiandi/members" element={<MemberFollowupIndex />} />
+        <Route path="/xintiandi/members/:name" element={<MemberFollowupPage />} />
         {/* 區域統計（A、B、C 區共用），也不帶新太洋的導覽列：總部看 Dashboard，各分會到 input 填數字 */}
         <Route path="/region" element={<RegionDashboard />} />
         <Route path="/region/input" element={<RegionStats />} />
