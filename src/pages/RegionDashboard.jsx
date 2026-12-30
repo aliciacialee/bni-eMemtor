@@ -97,6 +97,233 @@ function TrendChart({ series }) {
   )
 }
 
+// ---------- 籌備會成長 ----------
+// 固定列出的籌備會；用名稱而不是 status 篩選，正式啟動後也會留在圖上
+const LAUNCH_GROUPS = [
+  { name: '新天地', color: '#1d4ed8' },
+  { name: '新領袖', color: '#d97706' },
+  { name: '新幸福', color: '#db2777' },
+]
+// 會員＝已入會＋籌備會（籌備期間的人多半填在「籌備會」）；Fill＝準備加入，手續未完成
+const memberOf = t => t.joined + t.confirmed
+const fillOf = t => t.prospective
+const hasNumbers = c => FIELDS.some(f => Number(c[f.key]) > 0)
+
+function LaunchTile({ title, en, color, now, before, launch, big = false }) {
+  return (
+    <div className={`rounded-xl bg-white py-4 shadow-sm ${big ? 'px-4' : 'px-3 md:px-4'}`}>
+      <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
+        {color && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />}
+        {title}
+      </div>
+      <div className="text-xs text-gray-500">{en}</div>
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">
+        <span className={`font-bold text-gray-800 ${big ? 'text-5xl' : 'text-4xl'}`}>{memberOf(now)}</span>
+        <span className={`whitespace-nowrap font-semibold text-gray-600 ${big ? 'text-base' : 'text-xs md:text-sm'}`}>＋{fillOf(now)} Fill</span>
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-x-2.5 text-xs text-gray-500">
+        {before && <Change value={memberOf(now) - memberOf(before)} suffix={big ? ' 較上次填報' : ''} />}
+        {launch && <span className="whitespace-nowrap">{launch}</span>}
+      </div>
+    </div>
+  )
+}
+
+// days：日期陣列（至少兩天）；groups：[{ id, label, color, member[], fill[], reported[] }]
+function LaunchChart({ days, groups }) {
+  const box = useRef(null)
+  const [W, setW] = useState(640)
+  const [hover, setHover] = useState(null)
+  useEffect(() => {
+    if (!box.current) return
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))))
+    ro.observe(box.current)
+    return () => ro.disconnect()
+  }, [])
+  const n = days.length
+  const H = 270
+  const P = { l: 30, r: 96, t: 12, b: 28 }
+  const peak = Math.max(...groups.flatMap(g => g.member.map((m, i) => m + g.fill[i])))
+  const step = peak <= 20 ? 5 : peak <= 40 ? 10 : 20
+  const hi = Math.max(step * 2, Math.ceil(peak / step) * step)
+  const ticks = Array.from({ length: hi / step + 1 }, (_, i) => i * step)
+  const x = i => P.l + (i * (W - P.l - P.r)) / (n - 1)
+  const y = v => P.t + ((hi - v) * (H - P.t - P.b)) / hi
+  const pts = vals => vals.map((v, i) => `${x(i)},${y(v)}`)
+  const labelEvery = Math.ceil(n / Math.max(3, Math.floor((W - P.l - P.r) / 60)))
+  const last = n - 1
+  const at = hover !== null && hover <= last ? hover : null
+
+  // 線尾標籤：數字接近時往下推開，避免重疊
+  const labels = groups
+    .flatMap(g => {
+      const m = g.member[last]
+      const f = g.fill[last]
+      return [{ key: g.id, v: m, text: `${g.label} ${m}`, bold: true }, ...(f ? [{ key: `${g.id}-fill`, v: m + f, text: `含 Fill ${m + f}` }] : [])]
+    })
+    .sort((a, b) => b.v - a.v)
+  let prev = -Infinity
+  labels.forEach(l => (prev = l.y = Math.max(y(l.v) + 4, prev + 14)))
+  // 推過底線時整批往上收
+  let next = H - P.b + 18
+  for (const l of [...labels].reverse()) next = l.y = Math.min(l.y, next - 14)
+
+  const onMove = e => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const i = Math.round(((e.clientX - r.left - P.l) * last) / (W - P.l - P.r))
+    setHover(Math.max(0, Math.min(last, i)))
+  }
+
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+        {groups.map(g => (
+          <span key={g.id} className="flex items-center gap-1.5">
+            <svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke={g.color} strokeWidth="2.5" /></svg>
+            {g.label}
+          </span>
+        ))}
+        <span className="flex items-center gap-1.5">
+          <svg width="18" height="10"><rect width="18" height="10" fill="#e5e7eb" /><line x1="0" y1="1" x2="18" y2="1" stroke="#6b7280" strokeWidth="1.5" strokeDasharray="5 4" /></svg>
+          加上 Fill 後的人數
+        </span>
+      </div>
+      <div ref={box} className="relative">
+        <svg
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          className="block"
+          style={{ touchAction: 'pan-y' }}
+          role="img"
+          aria-label={`各籌備會人數變化：${groups.map(g => `${g.label} 會員 ${g.member[last]} 人、準備加入 ${g.fill[last]} 人`).join('；')}`}
+          onPointerMove={onMove}
+          onPointerDown={onMove}
+          onPointerLeave={() => setHover(null)}
+        >
+          {ticks.map(t => (
+            <g key={t}>
+              <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke="#e5e7eb" />
+              <text x={P.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6b7280">{t}</text>
+            </g>
+          ))}
+          {days.map((d, i) =>
+            (last - i) % labelEvery === 0 ? (
+              <text key={d} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#6b7280">{shortDate(d)}</text>
+            ) : null,
+          )}
+          {groups.map(g => {
+            if (!g.fill.some(f => f > 0)) return null
+            const top = pts(g.member.map((m, i) => m + g.fill[i]))
+            return (
+              <g key={g.id}>
+                <polygon points={[...top, ...pts(g.member).reverse()].join(' ')} fill={g.color} fillOpacity="0.13" />
+                <polyline points={top.join(' ')} fill="none" stroke={g.color} strokeWidth="1.5" strokeDasharray="5 4" />
+              </g>
+            )
+          })}
+          {at !== null && <line x1={x(at)} x2={x(at)} y1={P.t} y2={H - P.b} stroke="#9ca3af" />}
+          {groups.map(g => (
+            <polyline key={g.id} points={pts(g.member).join(' ')} fill="none" stroke={g.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+          ))}
+          {groups.map(g =>
+            g.member.map((m, i) =>
+              g.reported[i] ? <circle key={`${g.id}-${i}`} cx={x(i)} cy={y(m)} r="4" fill={g.color} stroke="#fff" strokeWidth="2" /> : null,
+            ),
+          )}
+          {labels.map(l => (
+            <text key={l.key} x={x(last) + 10} y={l.y} fontSize="12" fontWeight={l.bold ? 700 : 400} fill={l.bold ? '#1f2937' : '#4b5563'}>{l.text}</text>
+          ))}
+        </svg>
+        {at !== null && (
+          <div
+            className="pointer-events-none absolute top-1 w-44 rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-xs shadow-lg"
+            style={{ left: x(at) > W / 2 ? x(at) - 188 : x(at) + 12 }}
+          >
+            <div className="mb-1 font-bold text-gray-800">{shortDate(days[at])}</div>
+            {groups.map(g => (
+              <div key={g.id} className="flex items-center gap-1.5 text-gray-700">
+                <span className="h-2 w-2 rounded-full" style={{ background: g.color }} />
+                <span className="flex-1">{g.label}</span>
+                <b className="tabular-nums">{g.member[at]}</b>
+                <span className="tabular-nums text-gray-500">＋{g.fill[at]} Fill</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <p className="mt-1.5 text-xs text-gray-500">圓點是有填報的日子，其他天沿用最近一次。會員＝已入會＋籌備會。</p>
+    </div>
+  )
+}
+
+function LaunchSection({ chapters, counts, date }) {
+  const list = LAUNCH_GROUPS.map(g => ({ ...g, ch: chapters.find(c => c.name === g.name) })).filter(g => g.ch)
+  if (!list.length) return null
+  const ids = new Set(list.map(g => g.ch.id))
+  const recs = counts.filter(c => ids.has(c.chapter_id) && c.report_date <= date)
+  const on = (g, d) => latestOnOrBefore(counts, g.ch.id, d) || EMPTY
+
+  // 從第一次有數字的那天畫起（略過建檔時全填 0 的日子），最多近 30 天
+  const firstDay = recs.reduce((a, c) => (hasNumbers(c) && (!a || c.report_date < a) ? c.report_date : a), null)
+  const days = []
+  if (firstDay) {
+    const from = addDays(date, -29)
+    for (let d = firstDay > from ? firstDay : from; d <= date; d = addDays(d, 1)) days.push(d)
+  }
+  // 與「上次填報」相比：這三個會最近一次填報日之前的狀態
+  const latest = recs.reduce((a, c) => (c.report_date > a ? c.report_date : a), '')
+  const prevDay = latest && firstDay && latest > firstDay ? addDays(latest, -1) : null
+
+  const groups = list.map(g => ({
+    id: g.ch.id,
+    label: g.ch.name_en || g.ch.name,
+    color: g.color,
+    member: days.map(d => memberOf(on(g, d))),
+    fill: days.map(d => fillOf(on(g, d))),
+    reported: days.map(d => recs.some(c => c.chapter_id === g.ch.id && c.report_date === d)),
+  }))
+
+  return (
+    <section>
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
+        <h2 className="text-base font-bold text-gray-800">籌備會成長</h2>
+        <span className="text-sm text-gray-500">大字是會員 Member，小字是準備加入 Fill（手續未完成）</span>
+      </div>
+      <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
+        <LaunchTile
+          big
+          title={`${list.length} 個籌備會合計`}
+          en="Launch groups"
+          now={sum(list.map(g => on(g, date)))}
+          before={prevDay && sum(list.map(g => on(g, prevDay)))}
+        />
+        <div className="grid grid-cols-3 gap-3">
+          {list.map(g => (
+            <LaunchTile
+              key={g.name}
+              title={g.ch.name}
+              en={g.ch.name_en}
+              color={g.color}
+              now={on(g, date)}
+              before={prevDay && on(g, prevDay)}
+              launch={g.ch.launch_date ? `${shortDate(g.ch.launch_date)} 啟動` : '啟動日未定'}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 rounded-xl bg-white p-4 shadow-sm">
+        <h3 className="mb-2 text-base font-bold text-gray-800">各籌備會人數變化（近 30 天）</h3>
+        {days.length < 2 ? (
+          <p className="py-10 text-center text-sm text-gray-500">累積兩天以上的紀錄後，這裡會顯示人數變化。</p>
+        ) : (
+          <LaunchChart days={days} groups={groups} />
+        )}
+      </div>
+    </section>
+  )
+}
+
 // ---------- 主頁 ----------
 export default function RegionDashboard() {
   const [chapters, setChapters] = useState([])
@@ -211,6 +438,9 @@ export default function RegionDashboard() {
                 </div>
               </div>
             </section>
+
+            {/* 籌備會成長 */}
+            <LaunchSection chapters={chapters} counts={counts} date={date} />
 
             {/* 趨勢 */}
             <section className="rounded-xl bg-white p-4 shadow-sm">
